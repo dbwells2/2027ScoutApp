@@ -10,6 +10,7 @@ Why the app works the way it does. These were decided with the scouting lead in 
 - **QR codes, not Wi-Fi or Bluetooth.** Event Wi-Fi is unreliable or not allowed, and QR works on every phone with no pairing. One code carries many matches; if they don't fit, the phone shows codes 1 of N.
 - **The lead scout scans every phone in person.** Even when students have internet on their own phones, we chose not to let them upload directly. Scanning ties each student to being in the scouting area and doing the work. (Decided December 22, 2026.)
 - **A handheld barcode scanner** speeds this up: point and shoot at all six phones after a match; the hub's Scan tab takes scans one after another with nothing to tap. See `docs/SCANNER.md`.
+- **The main hub is an Android phone with internet** (TBA key, Google Sheet link, scanner paired). The scanner runs in auto-store mode so each scan reaches the hub live, with a sound per phone; the lead scout carries the hub. (Decided December 22, 2026.)
 - **Lines are separated by `~`**, because some scanners drop or change the Enter key between lines. The hub waits for the scanner's final Enter before reading a code.
 - **Scan sounds** on the hub confirm each code (new, already had, error) without looking at the screen.
 
