@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scanner practice: 5166 Hub</title>
+<meta name="claude:search" content="A practice simulator for scanning scouts' phone QR codes with a Bluetooth barcode scanner into a scouting hub. Tap a phone to scan it and hear the same sounds the hub makes for new data, nothing new, and unreadable codes. Try live and storage scanner modes, walking out of Bluetooth range, and a locked hub screen. Green and black, with six scout phones and a hub phone.">
+<style>
+:root{color-scheme:light dark;--g:#007234;--gl:#2fa865;--bg:light-dark(#eef1ef,#0a0c0b);--card:light-dark(#fff,#151917);--ink:light-dark(#111614,#e9eeeb);--mute:light-dark(#59645e,#9aaaa1);--line:light-dark(#d5dcd8,#2a312d);--red:#d33a3a;--blue:#2f6fd6;--warn:light-dark(#fff3d6,#3a2e10)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Barlow Condensed",Barlow,sans-serif}
+header{background:#000;color:#fff;border-bottom:4px solid var(--g);padding:14px 16px}
+header div{max-width:1240px;margin:auto}
+h1{margin:0;font-size:clamp(28px,5vw,42px);line-height:1.05}
+header p{margin:4px 0 0;color:#cfd8d3;max-width:70ch}
+main{max-width:1240px;margin:auto;padding:16px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+section{background:var(--card);border-radius:14px;padding:14px 16px}
+h2{margin:0 0 6px;font-size:24px}
+.mute{color:var(--mute)}.small{font-size:14px}
+button,select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--gl);outline-offset:2px}
+button.go{background:var(--g);color:#fff;border-color:var(--g);font-weight:600}
+button[aria-pressed=true]{background:var(--g);color:#fff;border-color:var(--g)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.phones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+@media(max-width:520px){.phones{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ph{border:3px solid var(--red);border-radius:16px;padding:8px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
+.ph.B{border-color:var(--blue)}
+.ph b{font-size:15px}
+.scr{aspect-ratio:1;background:#fff;border-radius:8px;display:grid;place-items:center;cursor:pointer;position:relative;color:#111;text-align:center;font-size:13px;padding:6px;border:0;min-height:0}
+.scr svg{width:100%;height:100%}
+.scr .lab{position:absolute;bottom:4px;left:0;right:0;font-size:12px;font-weight:700}
+.scr.form{background:light-dark(#f4f6f5,#e9eeeb);align-content:center;gap:4px}
+.scr.flash{outline:4px solid #f2c94c}
+.ph select{font-size:14px;min-height:36px;padding:0 6px}
+.hub{max-width:360px;margin:0 auto;border:10px solid #000;border-radius:28px;overflow:hidden;background:var(--bg);position:relative}
+.hbar{background:#000;color:#fff;padding:8px 12px;border-bottom:3px solid var(--g);font:700 20px "Barlow Condensed",sans-serif;display:flex;justify-content:space-between;align-items:center}
+.hbar span{font:500 13px Barlow,sans-serif;color:#cfd8d3}
+.hbody{padding:10px;display:grid;gap:8px;min-height:420px;align-content:start}
+.box{background:var(--card);border-radius:10px;padding:8px 10px}
+.typed{font:13px/1.35 ui-monospace,Consolas,monospace;min-height:38px;overflow-wrap:anywhere;color:var(--mute)}
+.log{display:grid;gap:4px;font-size:14px;max-height:170px;overflow:auto}
+.tag{display:inline-block;border-radius:6px;padding:0 6px;font-size:12px;font-weight:700;background:var(--line);margin-right:4px}
+.tag.ok{background:var(--g);color:#fff}.tag.no{background:var(--red);color:#fff}.tag.dup{background:#8a8f8c;color:#fff}
+.toast{position:absolute;left:12px;right:12px;bottom:12px;background:#111;color:#fff;border-radius:10px;padding:10px 12px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+.lock{position:absolute;inset:0;background:#050605;color:#9aa;display:none;place-items:center;text-align:center;padding:20px;font-size:15px}
+.hub.locked .lock{display:grid}
+.lock b{font:700 46px "Barlow Condensed",sans-serif;color:#dfe;display:block}
+.scanner{margin-top:14px;display:grid;gap:10px}
+.stat{border-radius:10px;padding:10px 12px;background:var(--bg);font-size:15px;min-height:46px}
+.stat.warn{background:var(--warn)}
+.mem{font:700 30px "Barlow Condensed",sans-serif}
+.legend{grid-column:1/-1}
+.snds{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:8px}
+.snd{background:var(--bg);border-radius:10px;padding:10px 12px;display:grid;gap:6px}
+.snd b{font-size:16px}
+.miss .tag{background:light-dark(#fde2e2,#4a1d1d);color:light-dark(#8a1c1c,#f3b3b3)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div>
+  <h1>Scanner practice</h1>
+  <p>Tap a scout's phone to scan it with the Bluetooth scanner. You hear the scanner's beep, then the same sounds the 5166 Hub makes. Turn your volume up.</p>
+</div></header>
+<main>
+  <section>
+    <div class="row" style="justify-content:space-between">
+      <h2>Scouting area</h2>
+      <button class="go" id="next">Match <span id="mNo">3</span> ends: scouts save</button>
+    </div>
+    <p class="mute small" style="margin:0">Each phone shows its QR code. Set a phone's problem in its menu to see what goes wrong. Sample scouts and teams.</p>
+    <div class="phones" id="phones"></div>
+  </section>
+
+  <section>
+    <h2>Hub phone</h2>
+    <div class="hub" id="hub">
+      <div class="hbar">5166 Hub <span id="count"></span></div>
+      <div class="hbody">
+        <div class="box"><div class="small mute">Paste or scanner</div><div class="typed" id="typed">The scanner types here.</div></div>
+        <div class="box miss"><div class="small mute">Still missing</div><div id="miss"></div></div>
+        <div class="box"><div class="small mute">Imports</div><div class="log" id="log"></div></div>
+      </div>
+      <div class="toast" id="toast"></div>
+      <div class="lock"><div><b id="clock">9:41</b>Screen locked.<br>Scans typed now go nowhere.</div></div>
+    </div>
+
+    <div class="scanner">
+      <h3 style="margin:6px 0 0;font-size:20px">Scanner</h3>
+      <div class="row"><span class="small mute" style="width:5.5em">Mode</span>
+        <button id="mAuto" aria-pressed="true">Auto-store (live)</button><button id="mStore" aria-pressed="false">Storage</button></div>
+      <div class="row"><span class="small mute" style="width:5.5em">Where</span>
+        <button id="near" aria-pressed="true">Near the hub</button><button id="far" aria-pressed="false">Out of range</button></div>
+      <div class="row"><span class="small mute" style="width:5.5em">Hub screen</span>
+        <button id="awake" aria-pressed="true">Awake</button><button id="locked" aria-pressed="false">Locked</button></div>
+      <div class="row" style="justify-content:space-between">
+        <div><div class="small mute">Stored in scanner</div><div class="mem" id="mem">0 codes</div></div>
+        <button id="upload">Scan the "upload" barcode</button>
+      </div>
+      <div class="stat" id="stat">Ready. Tap a phone's code to scan it.</div>
+      <button id="reset">Start over</button>
+    </div>
+  </section>
+
+  <section class="legend">
+    <h2>What each sound means</h2>
+    <div class="snds" id="snds"></div>
+    <p class="mute small">The hub sounds are the app's own. The scanner's beep differs by model; this is a stand-in. On an iPhone hub, the silent switch mutes the hub's sounds.</p>
+  </section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const ST = ['Red 1', 'Red 2', 'Red 3', 'Blue 1', 'Blue 2', 'Blue 3'], NAMES = ['Ava', 'Ben', 'Cole', 'Dee', 'Eli', 'Fay'];
+const TEAMS = [[5166, 33, 67, 217, 469, 2337], [148, 930, 1114, 2767, 4003, 254], [118, 971, 2056, 4414, 1678, 3538], [6328, 7457, 9128, 8033, 2910, 5940], [1323, 5352, 3310, 4481, 5166, 148]];
+const team = (m, i) => TEAMS[(m - 1) % TEAMS.length][i];
+const PROBS = [['ok', 'Ready to scan'], ['nosave', "Didn't save the match"], ['wrong', 'Wrong screen (no code)'], ['broken', 'Glare: code misreads'], ['two', 'Two codes (1 of 2)']];
+let S;
+function fresh() {
+  S = {match: 3, mode: 'auto', far: false, locked: false, mem: [], hub: new Set(),
+    phones: ST.map((st, i) => ({st, name: NAMES[i], recs: [1, 2], prob: 'ok', part: 1}))};
+  S.phones.forEach(p => S.hub.add('1|' + p.st)); // match 1 was already scanned
+}
+
+/* ---------- sounds: hub ones copied from the app's scanSound(true | 'dup' | false) ---------- */
+let actx = null;
+const ac = () => { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); return actx; };
+function tones(notes, type, vol, delay = 0) {
+  try { const a = ac(), t = a.currentTime + .02 + delay;
+    notes.forEach(([f, at, len]) => { const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(.0001, t + at); g.gain.exponentialRampToValueAtTime(vol, t + at + .015); g.gain.exponentialRampToValueAtTime(.0001, t + at + len);
+      o.connect(g).connect(a.destination); o.start(t + at); o.stop(t + at + len + .02); }); } catch {}
+}
+const hubSound = (ok, delay) => ok === 'dup' ? tones([[620, 0, .16]], 'sine', .35, delay) : ok ? tones([[880, 0, .09], [1320, .1, .14]], 'sine', .35, delay) : tones([[200, 0, .18], [200, .24, .3]], 'square', .18, delay);
+const readBeep = () => tones([[2700, 0, .07]], 'square', .06);
+const storeBeep = () => tones([[2700, 0, .07], [2700, .12, .07], [2700, .24, .07]], 'square', .06);
+
+const SOUNDS = [
+  ['Rising chirp (hub)', 'Something new was added. Move to the next phone.', () => hubSound(true)],
+  ['One flat beep (hub)', 'The hub already had everything in that code. Ask the scout: did you save the match?', () => hubSound('dup')],
+  ['Low double buzz (hub)', "The code couldn't be read. Tilt the phone out of the glare and scan again.", () => hubSound(false)],
+  ['Short tick (scanner)', 'The scanner read a code. Wait for the hub sound right after it.', readBeep],
+  ['Three ticks (scanner)', 'Read, but the hub is out of reach: the scanner kept it and sends it when you get back.', storeBeep],
+  ['Silence after the tick', 'The scan never reached the hub (screen locked). Unlock it and scan that phone again.', () => readBeep()],
+];
+$('snds').innerHTML = SOUNDS.map(([t, d], i) => `<div class="snd"><b>${t}</b><span class="small">${d}</span><button data-hear="${i}">Hear it</button></div>`).join('');
+$('snds').addEventListener('click', e => { const b = e.target.closest('[data-hear]'); if (b) SOUNDS[+b.dataset.hear][2](); });
+
+/* ---------- drawing ---------- */
+function fakeQR(seed) { // looks like a QR code; it isn't one
+  let x = seed * 9301 + 49297, r = () => (x = (x * 9301 + 49297) % 233280) / 233280, d = '';
+  const fin = (a, b) => (a < 7 && b < 7) || (a > 13 && b < 7) || (a < 7 && b > 13);
+  for (let i = 0; i < 21; i++) for (let j = 0; j < 21; j++) {
+    const f = fin(i, j), ii = i % 14, jj = j % 14, ring = f && (ii === 0 || ii === 6 || jj === 0 || jj === 6 || (ii > 1 && ii < 5 && jj > 1 && jj < 5));
+    if (f ? ring : r() > .52) d += `M${i + 2} ${j + 2}h1v1h-1z`;
+  }
+  return `<svg viewBox="0 0 25 25" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}" fill="#000"/></svg>`;
+}
+function drawPhones() {
+  $('phones').innerHTML = S.phones.map((p, i) => {
+    const scr = p.prob === 'wrong'
+      ? `<button class="scr form" data-scan="${i}" aria-label="Scan ${p.st}"><b>Match ${S.match}</b><span>Team ${team(S.match, i)}</span><span>Auto · Teleop · Endgame</span></button>`
+      : `<button class="scr" data-scan="${i}" aria-label="Scan ${p.st}">${fakeQR(i * 7 + p.recs.length * 3 + p.part)}${p.prob === 'two' ? `<span class="lab">Code ${p.part} of 2</span>` : ''}</button>`;
+    return `<div class="ph ${i > 2 ? 'B' : ''}"><div class="row" style="justify-content:space-between"><b>${p.st}</b><span class="small mute">${p.name}</span></div>${scr}
+      <select data-prob="${i}" aria-label="${p.st} problem">${PROBS.map(([v, l]) => `<option value="${v}" ${v === p.prob ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`;
+  }).join('');
+}
+function drawHub() {
+  $('count').textContent = `${S.hub.size} records`;
+  const miss = [];
+  for (let m = 1; m < S.match; m++) S.phones.forEach((p, i) => { if (!S.hub.has(m + '|' + p.st)) miss.push(`${m} ${p.st} · ${p.name}`); });
+  $('miss').innerHTML = miss.length ? miss.slice(-12).map(t => `<span class="tag">${t}</span>`).join(' ') : '<span class="small mute">Nothing missing from the matches played so far.</span>';
+  $('mem').textContent = `${S.mem.length} code${S.mem.length === 1 ? '' : 's'}`;
+  $('mNo').textContent = S.match;
+  $('hub').classList.toggle('locked', S.locked);
+  [['mAuto', S.mode === 'auto'], ['mStore', S.mode === 'store'], ['near', !S.far], ['far', S.far], ['awake', !S.locked], ['locked', S.locked]].forEach(([id, on]) => $(id).setAttribute('aria-pressed', on));
+}
+const stat = (t, warn) => { $('stat').textContent = t; $('stat').classList.toggle('warn', !!warn); };
+let tt;
+const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2600); };
+const logLine = h => { $('log').insertAdjacentHTML('afterbegin', `<div>${h}</div>`); };
+
+/* ---------- the hub reading codes, like importText / addPasted ---------- */
+function codeText(c) {
+  return c.broken ? `SCOUT1|R25B|${c.name}|1/1~${c.recs[0]},${team(c.recs[0], c.i)},R,1,0,2,∑¿3,0` :
+    `SCOUT1|R25B|${c.name}|${c.part}~` + c.recs.map(m => `${m},${team(m, c.i)},${c.i > 2 ? 'B' : 'R'},1,0,2,3,1,0,4,…`).join('~');
+}
+function hubReceive(codes, how) {
+  $('typed').textContent = codes.map(codeText).join('\n').slice(0, 220) + '⏎';
+  let fails = 0, dups = 0;
+  codes.forEach(c => {
+    if (c.broken) { fails++; logLine(`<span class="tag no">Not added</span> ${c.name}: the code was cut off or misread`); return; }
+    let added = 0, same = 0;
+    c.recs.forEach(m => { const k = m + '|' + c.st; if (S.hub.has(k)) same++; else { S.hub.add(k); added++; } });
+    if (!added) dups++;
+    const sum = [added + ' new', same && same + ' already had'].filter(Boolean).join(', ');
+    logLine(`<span class="tag ${added ? 'ok' : 'dup'}">${how}</span> <b>${c.name}</b>${c.part !== '1/1' ? ' code ' + c.part : ''}: ${sum}`);
+    toast(`${c.name}: ${sum}`);
+  });
+  const res = fails ? false : dups === codes.length ? 'dup' : true;
+  hubSound(res, .18);
+  if (codes.length > 1) toast(`${codes.length - fails} of ${codes.length} codes added`);
+  drawHub();
+  return res;
+}
+
+/* ---------- the scanner ---------- */
+function scan(i) {
+  const p = S.phones[i], el = document.querySelector(`[data-scan="${i}"]`);
+  el?.classList.add('flash'); setTimeout(() => el?.classList.remove('flash'), 300);
+  if (p.prob === 'wrong') { stat(`${p.st}: the scanner finds no code, so no beep. ${p.name} is on the scouting form: ask them to tap Show QR code.`, true); return; }
+  let recs = p.recs.slice(-15), part = '1/1';
+  if (p.prob === 'two') { const h = Math.ceil(recs.length / 2); recs = p.part === 1 ? recs.slice(0, h) : recs.slice(h); part = p.part + '/2'; }
+  const c = {i, st: p.st, name: p.name, recs, part, broken: p.prob === 'broken'};
+  if (p.prob === 'two') { p.part = p.part === 1 ? 2 : 1; drawPhones(); }
+  if (S.mode === 'store' || S.far) {
+    S.mem.push(c); storeBeep();
+    stat(S.mode === 'store' ? `${p.st}: stored in the scanner (${S.mem.length}). The hub hears nothing until you scan the upload barcode.` : `${p.st}: out of range, so the scanner kept it (${S.mem.length} stored). It sends them when you're back near the hub.`, S.far);
+    drawHub(); return;
+  }
+  readBeep();
+  if (S.locked) { $('typed').textContent = '(nothing: the screen is locked)'; stat(`${p.st}: the scanner sent it, but the hub's screen is locked, so the typing went nowhere. No hub sound means it didn't arrive. Unlock and scan ${p.name} again.`, true); return; }
+  const r = hubReceive([c], 'Scanner');
+  stat(r === true ? `${p.st}: added. Next phone.` : r === 'dup' ? `${p.st}: nothing new. Ask ${p.name} whether they saved match ${S.match - 1}.` : `${p.st}: unreadable. Tilt the phone out of the glare, scan again.`, r !== true);
+  if (p.prob === 'two' && p.part === 2) stat(`${p.st}: code 1 of 2 added. ${p.name} taps Next; scan code 2.`);
+}
+function upload(auto) {
+  if (!S.mem.length) { stat('Nothing stored in the scanner.'); return; }
+  if (S.far) { stat("Out of range: the scanner can't reach the hub. Walk back first.", true); return; }
+  if (S.locked) { const n = S.mem.length; S.mem = []; drawHub(); stat(`Sent ${n} stored codes, but the hub screen was locked: all lost from the hub. The phones still have them; scan them again.`, true); readBeep(); return; }
+  const n = S.mem.length, codes = S.mem; S.mem = [];
+  readBeep(); const r = hubReceive(codes, auto ? 'Scanner memory' : 'Upload');
+  stat(`${auto ? 'Back in range: the scanner sent' : 'Uploaded'} ${n} stored code${n === 1 ? '' : 's'} in one batch${r === false ? '. One or more could not be read: rescan those phones.' : '. One sound for the whole batch.'}`, r === false);
+}
+
+/* ---------- controls ---------- */
+$('phones').addEventListener('click', e => { const b = e.target.closest('[data-scan]'); if (b) scan(+b.dataset.scan); });
+$('phones').addEventListener('change', e => { const s = e.target.closest('[data-prob]'); if (!s) return; const p = S.phones[+s.dataset.prob]; p.prob = s.value; p.part = 1; drawPhones(); });
+$('next').addEventListener('click', () => {
+  S.phones.forEach(p => { if (p.prob !== 'nosave') p.recs.push(S.match); });
+  S.match++; drawPhones(); drawHub();
+  stat(`Match ${S.match - 1} is over. Walk the row and scan each phone.`);
+});
+$('mAuto').addEventListener('click', () => { S.mode = 'auto'; drawHub(); stat('Auto-store: scans go to the hub live; only scans that can’t reach it are kept.'); if (!S.far && S.mem.length) setTimeout(() => upload(true), 500); });
+$('mStore').addEventListener('click', () => { S.mode = 'store'; drawHub(); stat('Storage: every scan is kept in the scanner until you scan the upload barcode.'); });
+$('near').addEventListener('click', () => { const was = S.far; S.far = false; drawHub(); if (was && S.mode === 'auto' && S.mem.length) setTimeout(() => upload(true), 600); else stat('Near the hub.'); });
+$('far').addEventListener('click', () => { S.far = true; drawHub(); stat('Out of Bluetooth range (more than about 10 m from the hub).', true); });
+$('awake').addEventListener('click', () => { S.locked = false; drawHub(); stat('Hub screen awake (Full screen keeps it that way).'); });
+$('locked').addEventListener('click', () => { S.locked = true; drawHub(); stat('Hub screen locked. Try scanning a phone now.', true); });
+$('upload').addEventListener('click', () => upload(false));
+$('reset').addEventListener('click', () => { fresh(); $('log').innerHTML = ''; $('typed').textContent = 'The scanner types here.'; drawPhones(); drawHub(); stat('Ready. Tap a phone’s code to scan it.'); });
+const tick = () => { const d = new Date(); $('clock').textContent = (d.getHours() % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0'); };
+tick(); setInterval(tick, 30000);
+fresh(); drawPhones(); drawHub();
+}
+</script>
+</body>
+</html>

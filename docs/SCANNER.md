@@ -2,6 +2,8 @@
 
 The hub can read phone QR codes with its own camera, but a handheld 2D scanner is much faster: the lead scout walks the row and scans all six phones after each match.
 
+**Practice first:** [scanner practice](https://dbwells2.github.io/2027ScoutApp/docs/scanner-practice.html) (file `docs/scanner-practice.html`) lets you scan six pretend phones and hear the hub's real sounds, with the scanner modes, going out of range and a locked hub screen. Good for training whoever runs the scanner.
+
 ## What we chose (December 2026)
 - **NETUM NT-1228BL** (Bluetooth and USB, 2D). It uses NETUM's L8BL firmware family, which has the settings we want:
   - **Auto-store of failed sends**: if a scan can't reach the hub (out of range), the scanner keeps it and sends it later, so nothing is lost when walking away from the hub.
@@ -33,7 +35,7 @@ The plan for 2027: an Android phone with internet is the main hub. It has the TB
 4. **Test before the event:**
    1. On a scout phone, **Add 12 sample matches**, then **Show QR code**.
    2. Scan it: chirp, and the hub's record count goes up.
-   3. Scan it again: the "already had it" sound.
+   3. Scan it again: one short flat beep (the hub already had it).
    4. A phone with several codes (1 of N): scan, tap **Next**, scan again.
    5. Walk out of range, scan a phone, come back: the stored scan should arrive by itself.
    6. Clear the test data: **Data → Start a new event**.
@@ -41,7 +43,7 @@ The plan for 2027: an Android phone with internet is the main hub. It has the TB
 Not yet tried with the real scanner or a phone hub (December 2026). Record what works, or what had to change, here.
 
 ## If the hub is an iPhone
-It works, with these differences (not yet tried, December 2026):
+An Android phone is the easier hub, but an iPhone works. Camera scanning, TBA, cloud sync and the scan sounds work the same. The differences (not yet tried, December 2026):
 - **The silent switch (or Silent mode) mutes the hub's sounds.** Web pages' sounds follow it. Turn Silent off before scanning.
 - **No vibration** on a scan; iPhones don't let web pages vibrate.
 - **Keep the screen on:** Full screen only keeps the screen awake on iPhone (there's no full screen for web pages). Also set **Settings → Display & Brightness → Auto-Lock** to Never during the event.
