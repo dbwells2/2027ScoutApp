@@ -26,7 +26,7 @@ The plan for 2027: an Android phone with internet is the main hub. It has the TB
 1. **Scanner settings**, by scanning setup barcodes from the manual, in this order: factory reset; **Bluetooth HID** (keyboard) mode; keyboard language **US English**; terminator **CR / Enter**; **auto-store** of failed sends with **clear after upload**.
 2. **Pair it:** Android **Settings → Connected devices → Pair new device**, pick the scanner (it joins as a keyboard). Then **Settings → System → Keyboard (Languages & input) → Physical keyboard**: layout **English (US)**. Android may hide the on-screen keyboard while the scanner is connected; turn on **Use on-screen keyboard** there to get it back for typing.
 3. **In the app** (Hub mode):
-   - Tap **Full screen**: it keeps the screen awake. If the phone locks, the scanner's typing goes nowhere (auto-store catches it).
+   - Tap **Full screen**: it keeps the screen awake. If the phone locks, scans are lost: the Bluetooth link usually stays up, so the scanner thinks they arrived and doesn't store them. No hub sound after a scan means trouble; unlock and scan that phone again (phones keep their matches, so nothing is lost for good). Also set the phone's screen timeout long.
    - Turn media volume up for the scan sounds.
    - Stay on the **Scan** tab while scanning. With another tab open and a text box selected, the scanner types into that box instead.
    - TBA updates and cloud sync keep running and don't disturb the Scan tab.
@@ -40,10 +40,23 @@ The plan for 2027: an Android phone with internet is the main hub. It has the TB
 
 Not yet tried with the real scanner or a phone hub (December 2026). Record what works, or what had to change, here.
 
+## If the hub is an iPhone
+It works, with these differences (not yet tried, December 2026):
+- **The silent switch (or Silent mode) mutes the hub's sounds.** Web pages' sounds follow it. Turn Silent off before scanning.
+- **No vibration** on a scan; iPhones don't let web pages vibrate.
+- **Keep the screen on:** Full screen only keeps the screen awake on iPhone (there's no full screen for web pages). Also set **Settings → Display & Brightness → Auto-Lock** to Never during the event.
+- **Pair** in **Settings → Bluetooth**. The on-screen keyboard hides while the scanner is connected; many scanners have a setup barcode to show or hide it.
+- **The Home Screen app keeps its own data, separate from Safari.** Set up the hub (cloud sync, TBA key) in the installed app, not a Safari tab. Safari may also clear a site's data after about a week without use unless it's added to the Home Screen.
+- **No auto-backup** (same as Android): save backup files by hand.
+
 ## How it works with the app
 1. Pair the scanner with the hub as a **Bluetooth keyboard** (HID mode), or plug it in by USB. It types what it scans.
 2. On the hub, open the **Scan** tab. The paste box takes the scanner's typing directly: no need to tap into it or press anything.
-3. Scan each phone's QR code. The hub waits for the Enter at the end, reads the code, plays a sound (new / already had / error), and is ready for the next one.
+3. Scan each phone's QR code. The hub waits for the Enter at the end, reads the code, plays a sound, and is ready for the next one:
+   - **Rising two-note chirp:** something new was added.
+   - **One short flat beep:** the hub already had everything in that code. That phone has nothing new: did the scout save the match?
+   - **Low double buzz:** the code couldn't be read (cut off or garbled). Scan it again; it stays in the box with the reason under Imports.
+   - **No hub sound at all:** the scan never arrived (hub screen locked, or out of range with auto-store off). Scan again.
 4. Phones that have several codes (1 of N) show **Next**; scan each one.
 
 Tips:
