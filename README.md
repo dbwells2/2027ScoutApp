@@ -91,3 +91,4 @@ Start with these, in the repo:
 - [`docs/DECISIONS.md`](docs/DECISIONS.md): why the app works the way it does.
 - [`docs/KICKOFF-2027.md`](docs/KICKOFF-2027.md): what to bring and the steps for the 2027 game.
 - [`docs/SCANNER.md`](docs/SCANNER.md): the barcode scanner we chose and how to set it up.
+- Printable pages: [help sheet](https://dbwells2.github.io/2027ScoutApp/docs/help-sheet.html) (one page to carry at events), [scanner codes](https://dbwells2.github.io/2027ScoutApp/docs/scanner-codes.html) (setup barcodes) and [scanner practice](https://dbwells2.github.io/2027ScoutApp/docs/scanner-practice.html).
