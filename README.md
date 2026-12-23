@@ -1,0 +1,93 @@
+# Scout FRC
+
+A match-scouting web app for FRC. Scouts use phones (team or their own, Android or iPhone); a tablet or Chromebook is the hub. No server, no accounts, no network needed between devices: data moves by QR code.
+
+**Open the app:** https://dbwells2.github.io/2027ScoutApp/
+- Phones: `https://dbwells2.github.io/2027ScoutApp/#scout`, then Add to Home Screen
+- Hub: `https://dbwells2.github.io/2027ScoutApp/#hub` (its **Join** tab shows a QR code of the phone link)
+
+<img src="app-qr.svg" alt="QR code that opens the scouting app on a phone" width="220">
+
+Scan with a phone's camera to open the scouting app.
+
+The ◐ button in the top bar switches colors: ◐ follows the device's light/dark setting, ☀ is always light, ☾ is always dark. Each device remembers its own choice.
+
+Installs as an app (Chrome: ⋮ → Install app; Edge: ⋯ → Apps → Install this site as an app; Safari: Share → Add to Home Screen) and opens with no internet after the first visit. A browser tab works just as well; installing only gives it its own window and icon.
+
+**Updates:** no need to reinstall. Each time the app opens with internet it loads the newest version from GitHub; close and reopen it (or reload) after a change. With no internet it opens the last version it had.
+
+## Files
+- `index.html` – the whole app
+- `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png` – install as an app
+- `falcon.png` (top bar), `logo.png` (Join screen) – Team 5166 branding. Colors are the logo's green `#007234` and black, set as `--green` at the top of the styles in `index.html`.
+- `app-qr.svg` – the QR code above
+- `brand/logo-original.webp` – the original logo the branding was cut from
+- `CLAUDE.md`, `docs/` – notes for developers and AI assistants (see the end of this page)
+- `sw.js` – offline support (bump `VERSION` in it when you want phones to drop old saved copies)
+
+## How it works
+0. **Before the event (Hub → Event → Team list):** load the event's team list from TBA (read key), or paste the copied TBA Teams tab / FIRST Events event page, then send it to the phones (**Send to phones → Team list**; on each phone: **Pre → Get team list from hub**). Pre-scouting and pick list tags work from here on.
+1. **Hub → Event:** load the qualification schedule from The Blue Alliance (read key), or paste the copied TBA / FIRST Events schedule page. Loading the schedule also fills in the team list (names already in it are kept), so the team list only needs loading on its own before the schedule is out. A hub with a TBA key also re-reads TBA every 10 minutes while it's open and online (you can turn this off on the Event tab), so official scores and rankings (used for OPR, the accuracy check and Preview) keep up by themselves; before the schedule is posted it keeps checking and loads it when it appears. With cloud sync, only one hub needs the key: the others get the scores through the sheet. The hub also gets the event's name, dates, venue, city and week from TBA and shows them at the top of every hub screen (the short name also sits in the title bar on wider screens); they sync to other hubs too.
+2. **Hub → Event → Send to phones:** each phone scans the schedule code and picks its station (Red 1–3, Blue 1–3). Team numbers fill in automatically. Phones that scan the whole schedule know every team for pre-scouting; the **Team list** codes only add team names.
+3. **Phones:** scout each match. Everything saves on the phone as you tap.
+4. **Phones → Show QR code:** one code holds about 15 matches (more codes if needed).
+5. **Hub → Scan:** scan each phone's code. **Teams** ranks teams (optionally dropping each team's worst match); **Data** copies CSV for a spreadsheet.
+
+## Pre-scouting
+Phones have a **Pre** mode: one page per team (drive, weight, size, auto, what it scores, endgame, comments), filled in from video, the pits or an earlier event. Its QR code holds many teams and is scanned on the hub's **Scan** tab like match codes. The hub shows it on each team's page, where it can also be filled in or fixed, and in **Compare**.
+
+**Robot photos:** up to 4 per team, with **Take photo** (camera) or **Choose picture** (a saved photo or screenshot), on the phone's pre-scouting page or on the hub's team page (handy with a tablet in the pits). Tap a photo to see it full size. Photos are much too big for QR codes, so a phone's photos reach the hub in its backup file: on the phone, **Save backup file** (bottom of the Pre screen); send the file to the hub (USB cable, Google Drive, Nearby Share or AirDrop); on the hub, **Data → Load backup file**. Loading the same file twice doesn't duplicate anything. Hub backups include photos too. Photos are shrunk to about 60–120 KB each. Cloud sync does not carry photos.
+
+## Hub tabs
+- **Where numbers come from:** columns and boxes tinted purple are official, from TBA (rank, ranking score, win-loss-tie, and OPR, which the app calculates from official alliance scores). Plain ones come from our scouting. The same tint is used on the team page, Preview and Compare.
+- **Teams:** rankings with avg pts, OPR, official rank, ranking score and win-loss-tie (with a TBA key), driver and defense ratings, pick list tags and Picked marks. Tap a team for its page: with a TBA key, the top shows its name, school, city, rookie year and website (loaded with the team list, or automatically once the schedule is in; cloud sync carries them to other hubs), plus a link to its TBA page. If those are missing on a hub with a key, the team page has a **Get school and city from TBA** button.
+- **Preview:** a match's six robots side by side with predicted scores; set **Our team** to jump between your matches. **Compare** puts any teams side by side.
+- **Matches:** the **Scouting check** compares each alliance's scouted points with the official score and flags big gaps, with a per-scout summary.
+- **Scouts:**
+  - **Who scouts when:** type everyone's name and the matches per shift, and the hub builds the rotation from the match schedule. Shifts are shared evenly, people move between stations, and with 12 or more scouts nobody works two shifts in a row. Tap a name to swap someone, and **Print** a sheet for the scouting area. Remaking it after matches start can keep the shifts already under way.
+  - **Scout names:** each match keeps the name that was on the phone when it was scouted, so a phone shared by a sub or the next shift credits each person correctly. When the name on a phone changes and it has unsent matches under another name, the phone asks whether the new scout did them. **Fix scout names** on the hub moves matches to the right name, optionally only for a range of matches, and a phone sending the same matches again won't undo it.
+  - **Coverage:** every robot in every match: green when scanned, blue when scanned from someone other than the planned scout, red when missing. The **Scan** tab also lists what is still missing, with the scout's name, after each sweep.
+  - **Most accurate scouts:** splits each alliance's gap from the official score among its three scouts, the way OPR splits a score among robots, and ranks scouts by it. It also flags scouts who count high or low.
+- **Data:** CSV exports (matches, teams, pre-scouting) and **Backup**.
+
+## Cloud sync (Google Sheet)
+Hubs with internet can share data through a Google Sheet the team owns: a phone collecting codes in the stands uploads, and the hub in the pits (and anyone else running Hub) gets the same data. Shared through the sheet: matches, pre-scouting answers, the schedule (with official scores, rankings and replays), the team list (with school and city) and the event's name, dates and place. Stays on each hub: pick list tags and notes, the scout rotation, photos, settings, backups, and the TBA key and sheet link/password.
+
+**Setting up another hub:** open the app in Hub mode, **Data → Cloud sync**, paste the link and password, **Connect**. Everything shared arrives on the first sync. Type **Our team** (Preview tab) on each hub. Only one hub needs the TBA key; it keeps scores and rankings coming for all of them. Where two hubs have the same record, the newer one wins. Scouts' phones still send by QR and need no internet.
+
+**At events, use cellular data, never a phone's Wi-Fi hotspot: FIRST doesn't allow hotspots.** With no signal nothing is lost; changes wait and go at the next try.
+
+One-time setup, per event:
+1. Make a new Google Sheet in the team's Google account (one sheet per event).
+2. In the sheet: **Extensions → Apps Script**. Delete what's there and paste all of [sheet-sync.gs](sheet-sync.gs).
+3. On the line `const PASSWORD = 'change-me';` put your own team password. Click **Save**.
+4. **Deploy → New deployment**, gear icon → **Web app**. Execute as: **Me**. Who has access: **Anyone**. Click **Deploy**, and allow access when Google asks (on "Google hasn't verified this app", choose Advanced → Go to project).
+5. Copy the **Web app URL** (ends in `/exec`).
+6. On each hub: **Data → Cloud sync**, paste the link and the password, **Connect**.
+
+"Anyone" means anyone with the link can reach the script, but it does nothing without the password. The link and password stay on hubs; they are never put in the phones' codes.
+
+With **Keep in sync by itself** on (the default), a hub sends changes a few seconds after they happen and checks for other hubs' data every 2 minutes while the app is open. The chip next to the record count shows **Synced**, or how many records are waiting. The sheet's Matches and Pre-scouting tabs are readable tables; sort or filter a copy, but don't edit rows there (hubs would put them back). Records deleted on a hub are not deleted from the sheet.
+
+If you change the script later, use **Deploy → Manage deployments → edit → Version: New version** so the link stays the same.
+
+## Backup
+Hub and phones each have a **Backup** card (hub: Data tab; phones: bottom of the Scout and Pre screens).
+- **Save backup file:** one file with everything on that device. **Load backup file** merges it (newer copy of each record wins) or replaces. A phone's backup can be loaded on the hub to rescue matches a broken phone never sent.
+- **Auto-backup:** in Chrome on Chromebooks and computers, pick a file once and the app rewrites it 2 seconds after every change. After the app restarts, tap **Resume auto-backup** once if the browser asks. Other browsers (Android, iPhone) don't allow it, so save a file by hand; the hub shows **Not backed up: N new records** until you do.
+- **Start a new event:** clears the event's schedule, team list, event details, matches, pre-scouting, photos, tags and shifts on that device. Scout names, station, our team number, the TBA key and settings stay. It asks first, and offers **Save backup, then start new**: that file is the old event's archive (named after the event and date). To look back at an old event, **Load backup file** and choose **Replace**. Save a backup of the current event first if you need it. Starting a new event also turns off auto-backup, so the old file keeps the old event, and disconnects the hub from its Google Sheet, since each sheet holds one event.
+- Uninstalling the app does **not** delete its data: the browser keeps it for the site. Use **Start a new event** to clear it.
+
+## Changing the game each season
+All scouting fields live in `GAME.fields` near the top of the script in `index.html`, and the pre-scouting page in `GAME.pre.fields`. Edit those lists (name, type, period, points) and the screens, QR format, reports and CSV all follow. Change `GAME.id` when a list changes, and put the old id in `GAME.prev` so data already saved carries over.
+
+Currently set up with 2025 game fields as placeholders.
+
+See `docs/KICKOFF-2027.md` for the 2027 plan.
+
+## For whoever works on this next
+Start with these, in the repo:
+- [`CLAUDE.md`](CLAUDE.md): how the code is laid out, data and QR formats, how to run and test it, and the rules to keep. Claude Code reads it automatically; with any other AI chat, attach it.
+- [`docs/DECISIONS.md`](docs/DECISIONS.md): why the app works the way it does.
+- [`docs/KICKOFF-2027.md`](docs/KICKOFF-2027.md): what to bring and the steps for the 2027 game.
+- [`docs/SCANNER.md`](docs/SCANNER.md): the barcode scanner we chose and how to set it up.
