@@ -1,0 +1,46 @@
+# Design decisions
+
+Why the app works the way it does. These were decided with the scouting lead in December 2026 while building the proof of concept. Before changing one, check it with the scouting lead.
+
+## Background
+- Our 2025 app (and a 2026 variant with different fields) used Android phones to collect data and an Android tablet to combine it. The new app keeps that shape and is built with Claude.
+- Scouts may use team phones or their own (Android or iPhone). The hub can be an Android tablet or a Chromebook.
+
+## Collecting data
+- **QR codes, not Wi-Fi or Bluetooth.** Event Wi-Fi is unreliable or not allowed, and QR works on every phone with no pairing. One code carries many matches; if they don't fit, the phone shows codes 1 of N.
+- **The lead scout scans every phone in person.** Even when students have internet on their own phones, we chose not to let them upload directly. Scanning ties each student to being in the scouting area and doing the work. (Decided December 22, 2026.)
+- **A handheld barcode scanner** speeds this up: point and shoot at all six phones after a match; the hub's Scan tab takes scans one after another with nothing to tap. See `docs/SCANNER.md`.
+- **Lines are separated by `~`**, because some scanners drop or change the Enter key between lines. The hub waits for the scanner's final Enter before reading a code.
+- **Scan sounds** on the hub confirm each code (new, already had, error) without looking at the screen.
+
+## The schedule and teams
+- **The Blue Alliance (TBA)** is the schedule source: one tap with a free read key, or paste the copied schedule page with no key. FIRST Events pages paste too.
+- **The hub pushes the schedule to phones by QR**, either the whole schedule or one station's robots ("Only Red 1"). Phones then fill in team numbers by themselves.
+- **The team list comes before the schedule**, for pre-scouting. Once the schedule is loaded, it fills in the team list itself, so phones that scan the whole schedule don't need the team list codes.
+- **A hub with a TBA key updates scores by itself** every 10 minutes while open and online, so nobody has to remember to reload. Cloud sync carries the scores to other hubs, so only one hub needs the key, and the key itself is never put on the sheet. (Decided December 22, 2026.)
+- **TBA also gives the event's name, dates and place, and each team's school and city.** They show on every hub (header and team pages) and travel by cloud sync, so a hub without a key still has them.
+- **Reloading the schedule is safe**: it never deletes scouting data, and matches added by hand (replays) survive a reload.
+
+## Pre-scouting
+- **Robot photos travel in backup files, not QR codes.** One photo would take dozens of QR codes. A phone's backup file, sent to the hub by cable, Google Drive, Nearby Share or AirDrop, carries its photos. Photos can also be taken directly on the hub's team page. (Decided December 22, 2026.)
+
+## Scouts and credit
+- **The rotation (who scouts when) is a suggestion.** The name on the phone when a match is created is who gets credit. Subs and schedule changes happen a lot, so this has to be easy to change.
+- **Each code carries the scout name per match** (`@Name` lines), so a shared phone credits each match correctly. The phone asks when the name changes and unsent matches are under another name. The hub has a **Fix scout names** tool, and a resend does not undo a fix.
+- **Scout accuracy** compares each scout's counts with official alliance scores (ridge least squares), shown relative to the average scout, so a consistent over-counter shows up.
+
+## Numbers
+- **Average points from scouting** (what 2025 called MOJO) and **OPR from official scores** are both shown. They measure the same thing two ways. The app calculates OPR itself from TBA's official alliance scores, the same method TBA uses, so it works from a pasted schedule too. EPA (Statbotics) is similar to OPR and not built in.
+- **No OPR from scouting data.** OPR exists to guess each robot's share from alliance totals; our scouts already watch each robot, so Avg pts is that number. The useful check is comparing OPR with Avg pts (and the Scouts tab's accuracy check does it per scout). (Decided December 22, 2026.)
+- **Official numbers are tinted purple** everywhere (rank, ranking score, win-loss-tie, OPR); plain numbers come from our scouting. Students kept mixing the two up. Keep the `tba` class on any new official column. (Decided December 22, 2026.)
+- The match preview predicts each alliance's score both ways.
+
+## Backup and events
+- **Every device can save a backup file** (hub and phones). On Chrome desktop or Chromebook, auto-backup rewrites a chosen file 2 seconds after every change. Android and iPhone browsers don't allow that, so the hub shows "Not backed up: N new records" until someone saves.
+- **A backup file is the archive of an event.** **Start a new event** offers to save one first, then clears the event. To look at an old event, **Load backup file → Replace**.
+- **Optional Google Sheet sync** lets a hub with internet share data with other hubs or people at home. One sheet per event. It is off by default and never needed at the event.
+
+## Look
+- **Team 5166 branding**: logo green `#007234` and black, falcon head in the top bar and icons, full logo on the Join card.
+- **Light and dark mode** follow the device by default; the ◐ / ☀ / ☾ button in the top bar overrides it.
+- **Phones lock to the app**: the back button doesn't leave it, and full screen keeps the screen awake.
