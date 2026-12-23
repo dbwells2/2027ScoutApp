@@ -1231,7 +1231,7 @@ function importText(text, how) {
   logLine(`<span class="tag ok">${how}</span> <b>${esc(d.scout)}</b>${d.part ? ' code ' + esc(d.part) : ''}: ${sum}`);
   toast(`${d.scout}: ${sum}`);
   if (navigator.vibrate) navigator.vibrate(80);
-  scanSound(true); renderHubCount(); renderBak(); if (state.tab === 'scan') renderMissing(); return true;
+  const dup = !added && !updated; scanSound(dup ? 'dup' : true); renderHubCount(); renderBak(); if (state.tab === 'scan') renderMissing(); return dup ? 'dup' : true;
 }
 function importPre(text, how) {
   let d; try { d = decodePre(text); } catch (e) { logLine(`<span class="tag">Not added</span> ${esc(e.message)}`); scanSound(false); return false; }
@@ -1248,7 +1248,7 @@ function importPre(text, how) {
   logLine(`<span class="tag ok">${how}</span> <b>${esc(d.scout)}</b> pre-scouting${d.part ? ' code ' + esc(d.part) : ''}: ${sum}`);
   toast(`${d.scout} pre-scouting: ${sum}`);
   if (navigator.vibrate) navigator.vibrate(80);
-  scanSound(true); renderHubCount(); renderBak(); return true;
+  const dup = !added && !updated; scanSound(dup ? 'dup' : true); renderHubCount(); renderBak(); return dup ? 'dup' : true;
 }
 function logLine(h) {
   const l = $('log'); if (l.querySelector('p.mute')) l.innerHTML = '';
@@ -1297,14 +1297,16 @@ function splitCodes(text) {
   });
   return out.map(c => c.join('\n'));
 }
-/* sounds, so whoever holds the scanner knows without looking: a rising chirp when a code is added,
-   a low buzz when one couldn't be read (it stays in the box, with the reason in Imports) */
+/* sounds, so whoever holds the scanner knows without looking: a rising chirp when a code brought something new,
+   one short flat beep when the hub already had everything in it (that phone has nothing new: did the scout save?),
+   a low buzz when one couldn't be read (it stays in the box, with the reason in Imports).
+   scanSound(true | 'dup' | false) */
 let actx = null, soundHold = false;
 function scanSound(ok) {
   if (soundHold || settings.sound === false) return;
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
-    const t = actx.currentTime + .02, notes = ok ? [[880, 0, .09], [1320, .1, .14]] : [[200, 0, .18], [200, .24, .3]];
+    const t = actx.currentTime + .02, notes = ok === 'dup' ? [[620, 0, .16]] : ok ? [[880, 0, .09], [1320, .1, .14]] : [[200, 0, .18], [200, .24, .3]];
     notes.forEach(([f, at, len]) => {
       const o = actx.createOscillator(), g = actx.createGain(); o.type = ok ? 'sine' : 'square'; o.frequency.value = f;
       g.gain.setValueAtTime(.0001, t + at); g.gain.exponentialRampToValueAtTime(ok ? .35 : .18, t + at + .015); g.gain.exponentialRampToValueAtTime(.0001, t + at + len);
@@ -1318,8 +1320,8 @@ function addPasted(how) {
   const box = $('pasteBox'), text = box.value; if (!text.trim()) return;
   const codes = splitCodes(text);
   if (!codes.length) { $('pasteMsg').textContent = 'No scouting code found in the box. Each code starts with SCOUT1| or PRE1|.'; scanSound(false); return; }
-  soundHold = true; const left = codes.filter(c => !importText(c, how)); soundHold = false;
-  scanSound(!left.length);
+  soundHold = true; const res = codes.map(c => importText(c, how)), left = codes.filter((c, i) => !res[i]); soundHold = false;
+  scanSound(left.length ? false : res.every(r => r === 'dup') ? 'dup' : true);
   box.value = left.join('\n');
   $('pasteMsg').textContent = codes.length > 1 || left.length ? `${codes.length - left.length} of ${codes.length} code${codes.length === 1 ? '' : 's'} added.${left.length ? ' The rest are still in the box: see Imports below for why.' : ''}` : '';
 }
