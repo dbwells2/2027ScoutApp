@@ -28,6 +28,7 @@ The 2025 game fields are placeholders until the 2027 game is announced (kickoff 
 | `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` | App icons (falcon head with a green ring). |
 | `falcon.png`, `logo.png` | Falcon head for the top bar; full Freeland Fabricators logo for the Join card. |
 | `brand/logo-original.webp` | The original logo image all branding was cut from. |
+| `docs/scanner-practice.html` | Standalone scanner training page (not part of the app). Its hub sounds copy `scanSound` in `index.html`: if those change, change it too. |
 | `app-qr.svg` | QR code that opens the app on a phone (shown in the README). |
 
 The only outside dependency is jsQR 1.4.0 from jsDelivr (camera QR reading), cached by the service worker after first load.
