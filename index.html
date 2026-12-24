@@ -658,15 +658,30 @@ function score(r) {
    A line @name switches the scout for the rows after it, so one phone shared by two scouts (a sub, a new shift)
    still credits each match to whoever was named on the phone when it was scouted.
    Lines are separated by ~, not line breaks, because some barcode scanners drop or change the Enter key between lines.
+   SCOUT1 and PRE1 codes end with a check line #<crc> (see seal/unseal below); the hub refuses codes without one.
    Codes from before this change used line breaks; readers accept both. */
 const clean = s => String(s || '').replace(/[\r\n|~]/g, ' ').trim();
 const SEP = '~';
 const codeLines = text => String(text).trim().replace(/\r\n?/g, '\n').split(/[\n~]/).map(l => l.trim()).filter(Boolean);
+/* Check value on phone-to-hub codes: a last line #<CRC-32 in base 36> of the lines before it.
+   A barcode scanner types the code like a keyboard and can drop or change a character; the hub then
+   rejects the code (error sound) instead of saving a wrong number. Rescanning fixes it. */
+const CRC_T = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc36 = s => { let c = -1; for (const b of new TextEncoder().encode(s)) c = CRC_T[(c ^ b) & 255] ^ (c >>> 8); return ((c ^ -1) >>> 0).toString(36); };
+const seal = text => text + SEP + '#' + crc36(codeLines(text).join(SEP));
+function unseal(text) {
+  const lines = codeLines(text), m = /^#([0-9a-z]+)$/.exec(lines[lines.length - 1] || '');
+  if (!m) throw new Error('No check at the end of the code: it came in cut off (scan again), or that phone needs the app updated.');
+  lines.pop();
+  if (crc36(lines.join(SEP)) !== m[1]) throw new Error('The code came in damaged (check failed). Scan it again. If it keeps failing, slow the scanner down.');
+  return lines.join(SEP);
+}
 function encodeRow(r) {
   return [r.match, r.team, r.color, ...F.map(f => r.v[f.id] ?? ''), r.ts.toString(36), clean(r.comment)].join(',');
 }
 function decode(text) {
-  const lines = codeLines(text);
+  if (/^SCHED1|^TEAMS1/.test(String(text).trim())) throw new Error('That is a schedule code. Scan it on a phone (Get schedule from hub).');
+  const lines = codeLines(unseal(text));
   const h = (lines.shift() || '').split('|');
   if (h[0] === 'SCHED1') throw new Error('That is a schedule code. Scan it on a phone (Get schedule from hub).');
   if (h[0] !== 'SCOUT1') throw new Error('Not a scouting code');
@@ -696,16 +711,17 @@ function packCodes(rows, lineOf, head, limit, who) {
   return out.map((c, i) => ({rows: c.map(x => x.r), text: `${head}${who ? '|' + c[0].name : ''}|${i + 1}/${out.length}${SEP}` +
     c.map((x, j) => (x.at && j ? '@' + x.name + SEP : '') + x.line).join(SEP)}));
 }
-const chunks = (rows, limit) => packCodes(rows, encodeRow, `SCOUT1|${GAME.id}`, limit, r => clean(r.scout || settings.scout) || 'scout');
+const sealAll = parts => parts.map(c => ({...c, text: seal(c.text)}));
+const chunks = (rows, limit) => sealAll(packCodes(rows, encodeRow, `SCOUT1|${GAME.id}`, limit, r => clean(r.scout || settings.scout) || 'scout'));
 /* Pre-scouting codes (phone -> hub):
    PRE1|R25B|scout name|1/2   then lines: team,minutes36,<pre fields in GAME.pre order>
    Commas, |, ~, % and line breaks inside values are written as %2C, %7C, %7E, %25, %0A. */
 const pe = s => String(s ?? '').replace(/[%,|~\r\n]/g, c => '%' + c.charCodeAt(0).toString(16).padStart(2, '0').toUpperCase());
 const pd = s => String(s ?? '').replace(/%([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
 const encodePre = r => [r.team, r.ts.toString(36), ...P.map(f => pe(r.v[f.id]))].join(',');
-const preChunks = (rows, limit) => packCodes(rows, encodePre, `PRE1|${GAME.id}|${clean(settings.scout) || 'scout'}`, limit);
+const preChunks = (rows, limit) => sealAll(packCodes(rows, encodePre, `PRE1|${GAME.id}|${clean(settings.scout) || 'scout'}`, limit));
 function decodePre(text) {
-  const lines = codeLines(text), h = (lines.shift() || '').split('|');
+  const lines = codeLines(unseal(text)), h = (lines.shift() || '').split('|');
   if (h[0] !== 'PRE1') throw new Error('Not a pre-scouting code');
   if (h[1] !== GAME.id) throw new Error('Code is for game ' + h[1] + ', this hub expects ' + GAME.id);
   return {scout: h[2] || '?', part: h[3] || '', rows: lines.map(l => {
