@@ -389,7 +389,7 @@ dl.pre{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0 
         <div class="row" style="margin-top:8px"><button class="go" id="pasteBtn">Add</button>
           <label class="chk" style="font-size:16px;min-height:0"><input type="checkbox" id="autoAdd"> Add each scan by itself, no tap needed</label>
           <label class="chk" style="font-size:16px;min-height:0"><input type="checkbox" id="scanSnd"> Sounds: chirp when a code is added, buzz when one fails</label></div>
-        <p class="mute" id="pasteMsg" style="margin:6px 0 0">While this tab is open, a scanner's typing goes into this box even if you haven't tapped it.</p>
+        <p class="mute" id="pasteMsg" style="margin:6px 0 0">Scans go into this box by themselves. Don't tap the box before scanning: with it selected, the tablet's keyboard slows scans down.</p>
       </div>
     </div>
     <div class="card" id="missCard"><h3>Still missing</h3><div id="missList"></div></div>
@@ -1336,7 +1336,7 @@ function renderHub() {
   if (state.tab === 'plan') renderPlan();
   if (state.tab === 'data') { renderBak(); renderCloud(); }
 }
-$('hubTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.t !== 'scan') hScan.stop(); state.tab = b.dataset.t; renderHub(); window.claude?.hot?.snapshot?.(() => state); });
+$('hubTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.t !== 'scan') hScan.stop(); else if (typingIn()) document.activeElement.blur(); state.tab = b.dataset.t; renderHub(); window.claude?.hot?.snapshot?.(() => state); });
 /* The paste box takes one code or many in a row (a scanner emptying its memory): each code starts at its
    SCOUT1| or PRE1| line. Codes that are added leave the box; any that fail stay, with the reason in the log. */
 function splitCodes(text) {
@@ -1368,6 +1368,7 @@ function scanSound(ok) {
 ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => { if (settings.sound === false) return; try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch {} }, true));
 function addPasted(how) {
   const box = $('pasteBox'), text = box.value; if (!text.trim()) return;
+  if (how === 'Scanner' && document.activeElement === box) box.blur(); // the next scan then skips the on-screen keyboard
   const codes = splitCodes(text);
   if (!codes.length) { $('pasteMsg').textContent = 'No scouting code found in the box. Each code starts with SCOUT1| or PRE1|.'; scanSound(false); return; }
   soundHold = true; const res = codes.map(c => importText(c, how)), left = codes.filter((c, i) => !res[i]); soundHold = false;
@@ -1394,10 +1395,15 @@ $('autoAdd').checked = settings.autoAdd !== false;
 $('scanSnd').checked = settings.sound !== false;
 $('scanSnd').addEventListener('change', e => { settings.sound = e.target.checked; save(K_SET, settings); if (e.target.checked) scanSound(true); });
 $('autoAdd').addEventListener('change', e => { settings.autoAdd = e.target.checked; save(K_SET, settings); });
-// on the Scan tab, keys typed with nothing focused (a scanner acting as a keyboard) go into the paste box
+/* On the Scan tab, a scanner's keys are read here, one by one, and added to the paste box while no text box is
+   selected. Typing into a selected box would go through the tablet's on-screen keyboard app first (predictive text,
+   auto-correct), which makes scans slow and can change characters. With nothing selected the keys arrive straight. */
+const typingIn = () => document.activeElement?.matches('textarea, select, [contenteditable], input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=file])');
 addEventListener('keydown', e => {
-  if (state.mode !== 'hub' || state.tab !== 'scan' || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.modal')) return;
-  if (!document.activeElement.matches('input, textarea, select, [contenteditable]')) $('pasteBox').focus();
+  if (state.mode !== 'hub' || state.tab !== 'scan' || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.modal') || typingIn()) return;
+  const k = e.key === 'Enter' ? '\n' : e.key.length === 1 ? e.key : null; if (k === null) return;
+  e.preventDefault(); const box = $('pasteBox'); box.value += k; box.scrollTop = box.scrollHeight;
+  box.dispatchEvent(new Event('input'));
 }, true);
 
 // Scanning QR codes: a photo works everywhere (including inside the preview);
