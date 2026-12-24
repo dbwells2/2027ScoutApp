@@ -82,7 +82,7 @@ Uninstalling the app does not clear this data; the browser keeps it per site. Th
 
 ## QR code formats
 All are plain text. Lines are separated by `~` (not line breaks; some scanners mangle Enter). Readers also accept line breaks.
-- Phone to hub: `SCOUT1|<GAME.id>|<scout name>|<k>/<n>` then one row per match: `match,team,color,<fields in GAME order>,<timestamp base36>,<comment>`. A line `@Name` switches the scout credited for the rows after it.
+- Phone to hub: `SCOUT1|<GAME.id>|<scout name>|<k>/<n>` then one row per match: `match,team,color,<fields in GAME order>,<timestamp base36>,<comment>`. A line `@Name` switches the scout credited for the rows after it. Zeros in number fields are left blank (`1,,,28`); the hub reads blank as 0. That keeps codes short for barcode scanners.
 - Pre-scouting: `PRE1|<GAME.id>|<scout name>|<k>/<n>` then `team,<timestamp base36>,<pre fields in GAME.pre order>`.
 - Both phone-to-hub codes end with a check line `#<CRC-32 of the lines before it, joined with ~, in base 36>` (`seal` / `unseal`). A barcode scanner types codes like a keyboard and can drop a character; the hub then refuses the code with the error sound instead of saving a wrong number, and a rescan fixes it. Codes without the check (a phone on an older version) are refused too, with a message to update that phone.
 - Hub to phones: `SCHED1|event|k/n|ALL` then `match,R1,R2,R3,B1,B2,B3`; or `|S<station>` then `match,team` for one station. `TEAMS1|event|k/n` then `team,name`.

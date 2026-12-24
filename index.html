@@ -679,8 +679,9 @@ function unseal(text) {
   if (r[0] === 0) throw new Error('No check at the end of the code: it came in cut off (scan again), or that phone needs the app updated.');
   throw new Error('The code came in damaged (check failed). Scan it again. If it keeps failing, slow the scanner down.');
 }
+// a zero is left blank (the hub reads blank as 0): codes get shorter, which matters when a scanner types them
 function encodeRow(r) {
-  return [r.match, r.team, r.color, ...F.map(f => r.v[f.id] ?? ''), r.ts.toString(36), clean(r.comment)].join(',');
+  return [r.match, r.team, r.color, ...F.map(f => { const x = r.v[f.id] ?? ''; return f.type !== 'choice' && (x === 0 || x === '0' || x === false) ? '' : x; }), r.ts.toString(36), clean(r.comment)].join(',');
 }
 function decode(text) {
   if (/^SCHED1|^TEAMS1/.test(String(text).trim())) throw new Error('That is a schedule code. Scan it on a phone (Get schedule from hub).');
@@ -1369,11 +1370,14 @@ function scanSound(ok) {
 function addPasted(how) {
   const box = $('pasteBox'), text = box.value; if (!text.trim()) return;
   if (how === 'Scanner' && document.activeElement === box) box.blur(); // the next scan then skips the on-screen keyboard
+  const sec = (scanT1 - scanT0) / 1000, n = text.trim().length, speed = how === 'Scanner' && scanT0 && n > 40 && sec > 0
+    ? `<span class="tag">Speed</span> ${n} characters in ${sec.toFixed(1)} s (${Math.round(n / sec)} a second)` : '';
+  scanT0 = 0;
   const codes = splitCodes(text);
   if (!codes.length) { $('pasteMsg').textContent = 'No scouting code found in the box. Each code starts with SCOUT1| or PRE1|.'; scanSound(false); return; }
   soundHold = true; const res = codes.map(c => importText(c, how)), left = codes.filter((c, i) => !res[i]); soundHold = false;
   scanSound(left.length ? false : res.every(r => r === 'dup') ? 'dup' : true);
-  box.value = left.join('\n');
+  box.value = left.join('\n'); if (speed) logLine(speed);
   $('pasteMsg').textContent = codes.length > 1 || left.length ? `${codes.length - left.length} of ${codes.length} code${codes.length === 1 ? '' : 's'} added.${left.length ? ' The rest are still in the box: see Imports below for why.' : ''}` : '';
 }
 $('pasteBtn').addEventListener('click', () => addPasted('Pasted'));
@@ -1384,7 +1388,9 @@ $('pasteBtn').addEventListener('click', () => addPasted('Pasted'));
    checks out, it is added at once, with or without an Enter. */
 let pasteTimer = 0;
 const allSealed = text => { if (!/#[0-9a-z]+\s*$/.test(text)) return false; const c = splitCodes(text); return c.length > 0 && c.every(x => { try { unseal(x); return true; } catch { return false; } }); };
+let scanT0 = 0, scanT1 = 0; // first and last key of what the scanner is typing, for the speed shown in Imports
 $('pasteBox').addEventListener('input', () => {
+  const now = performance.now(); if (!scanT0 || now - scanT1 > 20000) scanT0 = now; scanT1 = now;
   clearTimeout(pasteTimer); if (!$('autoAdd').checked) return;
   const v = $('pasteBox').value;
   // a phone code whose check line hasn't arrived is still coming in (scanners send long codes in pieces): wait for it
