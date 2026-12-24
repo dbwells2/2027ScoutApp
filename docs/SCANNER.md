@@ -60,6 +60,23 @@ The scanner types each code into the hub like a keyboard, waiting 10 ms after ea
 
 Some phones miss characters at high speed. Phone codes end with a check value, so a code that arrives damaged is refused with the error sound and the reason "The code came in damaged (check failed)". Rescan it. If that happens often, go one speed slower. To test a speed, scan the same full code five or six times and watch for errors.
 
+## Bluetooth is slow for long codes: use the 2.4G receiver
+
+Over Bluetooth the scanner is a keyboard, and Android takes keyboard messages at a fixed pace (each character is a key-down and a key-up, plus Shift for capitals and symbols). That caps Bluetooth at very roughly 30 to 60 characters a second, whatever the speed setting. A one-match code (about 100 characters) is fine; a phone with many unsent matches is slow.
+
+The scanner's 2.4G USB receiver is much faster (tested December 2026: "much better, usable"). Plug it into the hub with a USB-C OTG adapter, then scan the codes in [scanner-receiver-codes.png](scanner-receiver-codes.png), from manual sections 5.2 to 5.4:
+1. `%#IFSNO$1` 2.4G transmission mode (blue light goes off)
+2. `$RF#CH0%` Start 2.4G pairing (with the receiver plugged in; it waits up to 30 seconds)
+3. `$USB#KEY` Receiver as keyboard
+
+`%#IFSNO$4` (setup step 2) goes back to Bluetooth.
+
+The hub's Imports list shows each scan's speed ("752 characters in 4.0 s"), for comparing setups.
+
+Also: on the Scan tab, don't tap the paste box before scanning. With it selected, the tablet's on-screen keyboard app (predictive text) handles every key, which is slow and can change characters. With nothing selected the hub reads the keys itself.
+
+The scanner's "BLE" mode (manual 6.3) is a BLE serial port, not a keyboard: nothing types in that mode. A web app could in principle read it with Web Bluetooth (Chrome on Android and Chromebooks, not iPhone), but that is not built.
+
 ## How it works with the app
 1. Pair the scanner with the hub as a **Bluetooth keyboard** (HID mode), or plug it in by USB. It types what it scans.
 2. On the hub, open the **Scan** tab. The paste box takes the scanner's typing directly: no need to tap into it or press anything.
