@@ -1376,11 +1376,14 @@ $('pasteBtn').addEventListener('click', () => addPasted('Pasted'));
 /* with "Add by itself" on: a scanner ends each scan with Enter, so once the box ends in a line break, add what
    arrived (after a short pause, so a batch from the scanner's memory goes in together). A scanner that stalls
    partway through a code isn't cut off. If no Enter comes (a scanner set without it, or pasted text), add after
-   3 seconds without typing. */
+   3 seconds without typing. Phone codes end with a check line, so when every code in the box is complete and
+   checks out, it is added at once, with or without an Enter. */
 let pasteTimer = 0;
+const allSealed = text => { if (!/#[0-9a-z]+\s*$/.test(text)) return false; const c = splitCodes(text); return c.length > 0 && c.every(x => { try { unseal(x); return true; } catch { return false; } }); };
 $('pasteBox').addEventListener('input', () => {
   clearTimeout(pasteTimer); if (!$('autoAdd').checked) return;
-  pasteTimer = setTimeout(() => addPasted('Scanner'), /[\r\n]\s*$/.test($('pasteBox').value) ? 400 : 3000);
+  const v = $('pasteBox').value;
+  pasteTimer = setTimeout(() => addPasted('Scanner'), allSealed(v) ? 60 : /[\r\n]\s*$/.test(v) ? 400 : 3000);
 });
 $('autoAdd').checked = settings.autoAdd !== false;
 $('scanSnd').checked = settings.sound !== false;
