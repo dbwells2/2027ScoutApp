@@ -12,7 +12,7 @@ The hub can read phone QR codes with its own camera, but a handheld 2D scanner i
 - The **NETUM L8BL Pro** was the first choice but isn't sold on Amazon here. Its quick start guide shows an older command set with only a plain Store mode (scan everything, upload by hand), which is less convenient.
 - The NT-1228BL memory is listed as "64 KB to 2 MB" depending on the listing. Our codes are text and a full code is about 1 KB, so even 64 KB holds dozens of codes. It only matters when scanning far from the hub.
 
-Settings are made by scanning setup barcodes. The ones we use are on one printable page, [scanner codes](https://dbwells2.github.io/2027ScoutApp/docs/scanner-codes.html) (file `docs/scanner-codes.html`), taken from the NT-1228BL manual (v1.0.0, June 2026): setup steps 1 to 8 in order, plus codes for when something goes wrong (upload, modes, pairing). None are needed at a normal event: auto-store sends stored scans by itself. Keep a printout and the manual PDF with the scanner kit. Note that sending Enter after each code is off by default on this scanner; setup step 5 turns it on.
+Settings are made by scanning setup barcodes. The ones we use are on one printable page, [scanner codes](https://dbwells2.github.io/2027ScoutApp/docs/scanner-codes.html) (file `docs/scanner-codes.html`), taken from the NT-1228BL manual (v1.0.0, June 2026): setup steps 1 to 9 in order, plus codes for when something goes wrong (upload, modes, pairing). None are needed at a normal event: auto-store sends stored scans by itself. Keep a printout and the manual PDF with the scanner kit. Note that sending Enter after each code is off by default on this scanner; setup step 5 turns it on.
 
 ## Live scanning or storage mode
 **Use auto-store (live), not plain storage mode.** Each scan goes to the hub at once; only scans that can't reach it are stored and sent later. (Decided December 22, 2026.)
@@ -50,6 +50,15 @@ An Android phone is the easier hub, but an iPhone works. Camera scanning, TBA, c
 - **Pair** in **Settings → Bluetooth**. The on-screen keyboard hides while the scanner is connected; many scanners have a setup barcode to show or hide it.
 - **The Home Screen app keeps its own data, separate from Safari.** Set up the hub (cloud sync, TBA key) in the installed app, not a Safari tab. Safari may also clear a site's data after about a week without use unless it's added to the Home Screen.
 - **No auto-backup** (same as Android): save backup files by hand.
+
+## Typing speed
+
+The scanner types each code into the hub like a keyboard, waiting 10 ms after each character by default. A full phone code is up to about 900 characters, so it can take 9 seconds or more to arrive. The manual's section 6.8 (Bluetooth keyboard transmission speed) has faster settings; the [scanner codes sheet](https://dbwells2.github.io/2027ScoutApp/docs/scanner-codes.html) has three of them (setup step 9, and G and H), as does [scanner-speed-codes.png](scanner-speed-codes.png):
+- `AT+HIDDLY=6`: 6 ms. Try this first.
+- `AT+HIDDLY=2`: 2 ms, the fastest, about 2 seconds for a full code.
+- `AT+HIDDLY=10`: back to the default.
+
+Some phones miss characters at high speed. Phone codes end with a check value, so a code that arrives damaged is refused with the error sound and the reason "The code came in damaged (check failed)". Rescan it. If that happens often, go one speed slower. To test a speed, scan the same full code five or six times and watch for errors.
 
 ## How it works with the app
 1. Pair the scanner with the hub as a **Bluetooth keyboard** (HID mode), or plug it in by USB. It types what it scans.
