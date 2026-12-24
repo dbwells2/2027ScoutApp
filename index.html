@@ -113,6 +113,10 @@ td.tba,th.tba{background:var(--tba)}th.tba{color:var(--tbaInk)}.figs div.tba{bac
 .srckey i.tba{background:var(--tba);border-color:transparent}.srckey i.us{background:var(--bg);border-color:var(--mute)}.figs b{display:block;font:700 34px/1.1 "Barlow Condensed"}
 video{width:100%;max-height:50vh;border-radius:12px;background:#000}
 .log{font-size:14px;max-height:200px;overflow:auto}
+.pick{max-height:300px;overflow:auto;overscroll-behavior:contain;margin-bottom:6px}
+.pick .item{width:100%;min-height:52px;text-align:left;font-weight:400;background:var(--bg)}
+.pick .item .t{flex:1}
+.pick .item[aria-pressed=true]{border-color:var(--deep);box-shadow:inset 0 0 0 2px var(--deep);background:var(--card)}
 .pills.stn button[aria-pressed=true][data-c=R]{background:var(--red);border-color:var(--red);color:#fff}
 .pills.stn button[aria-pressed=true][data-c=B]{background:var(--blue);border-color:var(--blue);color:#fff}
 a.btnlink{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit;font-weight:600;text-decoration:none}
@@ -175,9 +179,14 @@ dl.pre{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0 
       <div class="row" style="justify-content:space-between"><span class="fl" style="margin:0">My station</span><span class="mute" id="schedLine"></span></div>
       <div class="pills stn" id="stationPills"></div>
       <p class="mute" id="nextUp" style="margin:4px 0 8px"></p>
+      <div id="pickWrap" class="hide">
+        <label class="chk" style="font-size:16px;min-height:40px"><input type="checkbox" id="hideDone"> Hide matches I've scouted</label>
+        <div class="list pick" id="pickList" aria-label="My matches"></div>
+      </div>
       <button id="getSchedBtn" style="margin-bottom:12px">Get schedule from hub</button><br>
       <label for="scoutName">Scout name</label>
       <input id="scoutName" autocomplete="off" placeholder="Your name">
+      <p class="mute hide" id="ownLine" style="margin:12px 0 0">Or type your own: a replay, or a match not on the schedule.</p>
       <div class="grid2" style="margin-top:10px;gap:10px">
         <div><label for="teamNo">Team number</label><input id="teamNo" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></div>
         <div><label for="matchNo">Match number</label><input id="matchNo" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></div>
@@ -880,6 +889,25 @@ function fillTeam() {
   if ($('teamNo').dataset.auto) { $('teamNo').value = ''; delete $('teamNo').dataset.auto; }
   $('autoTeam').textContent = sched.phone && settings.station != null && m > 0 ? 'Not on the schedule: type the team number' : '';
 }
+/* pick a match from the schedule: this station's matches, scouted ones hidden unless the box is unticked */
+function renderPick() {
+  const mine = schedMatches(), on = !!sched.phone && settings.station != null && mine.length > 0;
+  $('pickWrap').classList.toggle('hide', !on); $('ownLine').classList.toggle('hide', !on);
+  if (!on) return;
+  const hide = settings.hideDone !== false; $('hideDone').checked = hide;
+  const rows = mine.filter(m => !hide || !phone[m + '-' + assigned(m)]);
+  const c = stnColor(settings.station);
+  $('pickList').innerHTML = rows.length ? rows.map(m => { const t = assigned(m), nm = phoneName(t), done = phone[m + '-' + t];
+    return `<button class="item" data-m="${m}" aria-pressed="false"><span class="dot ${c}"></span><span class="t"><b>Match ${m} · Team ${t}</b>${nm ? `<span class="mute"> ${esc(nm)}</span>` : ''}</span>${done ? `<span class="tag ok">scouted</span>` : ''}</button>`; }).join('')
+    : `<p class="mute" style="margin:4px 0">All ${mine.length} of your matches are scouted. Untick the box to see them.</p>`;
+  markPick(true);
+}
+function markPick(scroll) {
+  const m = parseInt($('matchNo').value, 10), t = parseInt($('teamNo').value, 10);
+  let sel = null;
+  $('pickList').querySelectorAll('[data-m]').forEach(b => { const on = +b.dataset.m === m && assigned(m) === t; b.setAttribute('aria-pressed', on); if (on) sel = b; });
+  if (scroll && sel) { const L = $('pickList'); L.scrollTop = sel.offsetTop - L.offsetTop - 4; }
+}
 function renderHome() {
   $('scoutName').value = settings.scout || '';
   document.querySelectorAll('#stationPills button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === settings.station));
@@ -889,9 +917,9 @@ function renderHome() {
   $('nextUp').textContent = !sp ? 'Get the schedule from the hub and your team numbers fill in by themselves.'
     : settings.station == null ? 'Pick your station.'
     : !mine.length ? `No matches for ${STN[settings.station]} in this schedule.`
-    : next.length ? 'Up next: ' + next.slice(0, 3).map(m => `Match ${m} → ${assigned(m)}`).join(' · ') : `All ${mine.length} of your matches are scouted.`;
+    : next.length ? `Tap your match, then Create entry. ${next.length} of ${mine.length} left.` : `All ${mine.length} of your matches are scouted.`;
   if (!$('matchNo').value && !$('teamNo').value && next.length) $('matchNo').value = next[0];
-  fillTeam();
+  fillTeam(); renderPick();
   const rows = Object.values(phone).sort((a, b) => b.match - a.match || a.team - b.team);
   const fresh = rows.filter(r => !r.sent).length;
   $('savedCount').textContent = rows.length ? `(${rows.length})` : '';
@@ -916,8 +944,11 @@ $('scoutName').addEventListener('change', () => {
   ask(`Match${other.length > 1 ? 'es' : ''} ${list} on this phone ${other.length > 1 ? 'are' : 'is'} saved under ${was} and not sent yet. Did ${now} scout ${other.length > 1 ? 'them' : 'it'}?`,
     `Yes, change to ${now}`, fix, `No, keep ${was}`, () => {});
 });
-$('matchNo').addEventListener('input', fillTeam);
-$('teamNo').addEventListener('input', () => { delete $('teamNo').dataset.auto; $('autoTeam').textContent = ''; });
+$('matchNo').addEventListener('input', () => { fillTeam(); markPick(); });
+$('teamNo').addEventListener('input', () => { delete $('teamNo').dataset.auto; $('autoTeam').textContent = ''; markPick(); });
+$('hideDone').addEventListener('change', e => { settings.hideDone = e.target.checked; save(K_SET, settings); renderPick(); });
+$('pickList').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return;
+  $('matchNo').value = b.dataset.m; fillTeam(); markPick(); $('entryErr').classList.add('hide'); });
 $('stationPills').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
   settings.station = +b.dataset.s; save(K_SET, settings); $('matchNo').value = ''; $('teamNo').value = ''; renderHome(); });
 $('getSchedBtn').addEventListener('click', () => { $('pLog').innerHTML = ''; go('sched'); });
