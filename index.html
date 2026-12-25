@@ -345,6 +345,9 @@ dl.pre{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0 
         <p class="mute" id="pushInfo">Load a schedule first.</p>
         <div class="qrbox hide" id="pushBox"></div>
         <div class="row" style="justify-content:center;margin-top:10px"><button id="pushPrev">&larr; Previous</button><button id="pushNext">Next &rarr;</button></div>
+        <div class="row" style="justify-content:center;margin-top:10px"><span class="mute">Code density</span>
+          <div class="seg" id="pushSize"><button data-s="450">Easy scan</button><button data-s="900">Normal</button><button data-s="1600">Dense</button></div></div>
+        <p class="mute" style="margin:6px 0 0">Dense: fewer codes, but phones must hold steady. Screen brightness up.</p>
       </div>
     </div>
     <div class="card">
@@ -745,7 +748,7 @@ function decodePre(text) {
 function schedParts(scope) {
   const s = sched.hub; if (!s) return [];
   const lines = s.rows.map(r => scope === 'ALL' ? r.join(',') : r[0] + ',' + r[1 + +scope]);
-  const limit = settings.qrSize || 900, enc = new TextEncoder(), out = []; let cur = [], size = 0;
+  const limit = pushSize(), enc = new TextEncoder(), out = []; let cur = [], size = 0;
   lines.forEach(l => { const n = enc.encode(l).length + 1; if (cur.length && size + n > limit) { out.push(cur); cur = []; size = 0; } cur.push(l); size += n; });
   if (cur.length) out.push(cur);
   return out.map((c, i) => ({first: +c[0].split(',')[0], last: +c[c.length - 1].split(',')[0],
@@ -1584,15 +1587,18 @@ function renderEvent() {
     $('coverage').textContent = `Scouted ${got} of ${s.rows.length * 6} robots`;
   }
   // codes for the phones: the team list, or the schedule (whole, or one station's robots)
+  document.querySelectorAll('#pushSize button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === pushSize()));
   const T = state.push === 'T', parts = T ? teamParts() : schedParts(state.push);
   if (!parts.length) { $('pushBox').classList.add('hide'); $('pushInfo').textContent = T ? 'Load the team list first (below).' : 'Load a schedule first.'; $('pushPrev').disabled = $('pushNext').disabled = true; return; }
   state.pushIdx = Math.min(state.pushIdx, parts.length - 1);
   const p = parts[state.pushIdx], who = state.push === 'ALL' || T ? 'every phone' : `the ${STN[+state.push]} phone`, of = parts.length > 1 ? `Code ${state.pushIdx + 1} of ${parts.length}: ` : '';
   $('pushBox').classList.remove('hide'); $('pushBox').innerHTML = qrSvg(p.text);
-  $('pushInfo').textContent = T ? `${of}teams ${p.first}–${p.last} of ${teamsDB.hub.event}, for every phone. On each phone: Pre, then Get team list from hub.${sched.hub ? ' Phones that scanned the whole schedule already know every team; this only adds team names.' : ''}`
+  $('pushInfo').textContent = T ? `${of}teams ${p.first}–${p.last} of ${teamsDB.hub.event}, for every phone. On each phone: Pre, then Get team list from hub.${sched.hub ? ' Phones that scanned the whole schedule already know every team; this adds names and team details.' : ''}`
     : `${of}matches ${p.first}–${p.last}, for ${who}. On each phone: Get schedule from hub.`;
   $('pushPrev').disabled = state.pushIdx === 0; $('pushNext').disabled = state.pushIdx >= parts.length - 1;
 }
+/* how much each hub-to-phone code holds: the hub's own choice under Send to phones (the Scout screen's density, until one is picked) */
+const pushSize = () => settings.pushSize || settings.qrSize || 900;
 /* Team list codes (hub -> phones):  TEAMS1|event|1/2   then lines: team,name,school,city,state,country,rookie year
    (texts shortened and escaped like pre-scouting; country left out for USA; a team without TBA details is just team,name) */
 function teamParts() {
@@ -1600,7 +1606,7 @@ function teamParts() {
   const cut = (x, n) => { x = String(x || ''); return pe(x.length > n ? x.slice(0, n - 1).trimEnd() + '…' : x); };
   return packCodes(T.list, ([t, nm]) => { const i = T.info?.[t], base = t + ',' + cut(nm, 24);
       return i && (i.school || i.city || i.rookie) ? [base, cut(i.school, 40), cut(i.city, 20), cut(i.state, 20), cut(i.country === 'USA' ? '' : i.country, 16), i.rookie || ''].join(',') : base; },
-    `TEAMS1|${clean(T.event)}`, settings.qrSize || 900)
+    `TEAMS1|${clean(T.event)}`, pushSize())
     .map(c => ({...c, first: c.rows[0][0], last: c.rows[c.rows.length - 1][0]}));
 }
 /* Reads a team list copied from TBA's Teams tab or the FIRST Events event page (a line with only the number,
@@ -1691,6 +1697,7 @@ $('mDel').addEventListener('click', () => {
 });
 $('pushSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.push = b.dataset.p; state.pushIdx = 0; renderEvent(); });
 $('pushPrev').addEventListener('click', () => { state.pushIdx--; renderEvent(); });
+$('pushSize').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; settings.pushSize = +b.dataset.s; save(K_SET, settings); state.pushIdx = 0; renderEvent(); });
 $('pushNext').addEventListener('click', () => { state.pushIdx++; renderEvent(); });
 $('tbaKey').addEventListener('input', e => { settings.tbaKey = e.target.value.trim(); save(K_SET, settings); renderTbaAuto(); });
 $('eventKey').addEventListener('input', e => { settings.eventKey = e.target.value.trim().toLowerCase(); save(K_SET, settings); eventLinks(); renderTbaAuto(); });

@@ -59,7 +59,7 @@ Search for these section markers (`/* ---------- name ---------- */`):
 - **helpers**: `load`/`save` (localStorage JSON; `save` triggers auto-backup and cloud sync), `score(r)`.
 - **compact text format for QR**: `encodeRow`, `decode`, `packCodes` (splits rows across several codes at a size limit).
 - **views**, **scout home**, **pre-scouting**, **robot photos**, **scouting sheet** (built from `GAME`), **QR view**.
-- **HUB**: tabs Join, Event (schedule, team list, send to phones), Scan, Teams (averages, OPR), Preview, Matches, Scouts, Data.
+- **HUB**: tabs Join, Event (schedule, team list, send to phones; those codes have their own density choice, `settings.pushSize` via `pushSize()`, apart from the Scout screen's `qrSize`), Scan, Teams (averages, OPR), Preview, Matches, Scouts, Data.
 - **scouts**: rotation planner, coverage grid, scout accuracy (ridge regression against official scores).
 - **match preview and compare**.
 - **backup**: save/load backup files, auto-backup (File System Access API, Chrome desktop/Chromebook only), Start a new event.
