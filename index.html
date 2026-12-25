@@ -183,7 +183,8 @@ dl.pre{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0 
         <label class="chk" style="font-size:16px;min-height:40px"><input type="checkbox" id="hideDone"> Hide matches I've scouted</label>
         <div class="list pick" id="pickList" aria-label="My matches"></div>
       </div>
-      <button id="getSchedBtn" style="margin-bottom:12px">Get schedule from hub</button><br>
+      <button id="getSchedBtn" style="margin-bottom:12px">Get schedule from hub</button>
+      <button id="useHubSched" class="hide" style="margin-bottom:12px">Use this device's hub schedule</button><br>
       <label for="scoutName">Scout name</label>
       <input id="scoutName" autocomplete="off" placeholder="Your name">
       <p class="mute hide" id="ownLine" style="margin:12px 0 0">Or type your own: a replay, or a match not on the schedule.</p>
@@ -226,6 +227,7 @@ dl.pre{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0 
       <p id="preErr" class="tag hide" style="display:inline-block;margin:10px 0 0"></p>
       <button class="go wide" id="preOpen" style="margin-top:12px">Open team</button>
       <button id="preGetTeams" style="margin-top:12px">Get team list from hub</button>
+      <button id="preUseHub" class="hide" style="margin-top:12px">Use this device's hub team list</button>
       <div id="preTodo"></div>
     </div>
     <div class="card">
@@ -392,6 +394,7 @@ dl.pre{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0 
         <p class="mute" id="pasteMsg" style="margin:6px 0 0">Scans go into this box by themselves. Don't tap the box before scanning: with it selected, the tablet's keyboard slows scans down.</p>
       </div>
     </div>
+    <div class="card hide" id="ownCard"><h3>Scouted on this device</h3><p class="mute" id="ownMsg" style="margin-top:0"></p><button class="go" id="ownAdd">Add to this hub</button></div>
     <div class="card" id="missCard"><h3>Still missing</h3><div id="missList"></div></div>
     <div class="card"><h3>Imports</h3><div class="log" id="log"><p class="mute">Nothing scanned yet.</p></div></div>
   </div>
@@ -934,6 +937,9 @@ function renderHome() {
   const sp = sched.phone, mine = schedMatches(), next = nextMatches();
   $('schedLine').textContent = sp ? `${sp.event} · ${Object.keys(sp.rows).length} matches` : 'No schedule yet';
   $('getSchedBtn').textContent = sp ? 'Update schedule from hub' : 'Get schedule from hub';
+  { const h = sched.hub, same = h && sp && sp.event === h.event && Object.keys(sp.rows).length === h.rows.length; // this device is (or was) a hub too
+    $('useHubSched').classList.toggle('hide', !h?.rows?.length || !!same);
+    if (h?.rows?.length) $('useHubSched').textContent = `Use this device's hub schedule (${h.event}, ${h.rows.length} matches)`; }
   $('nextUp').textContent = !sp ? 'Get the schedule from the hub and your team numbers fill in by themselves.'
     : settings.station == null ? 'Pick your station.'
     : !mine.length ? `No matches for ${STN[settings.station]} in this schedule.`
@@ -972,6 +978,14 @@ $('pickList').addEventListener('click', e => { const b = e.target.closest('[data
 $('stationPills').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
   settings.station = +b.dataset.s; save(K_SET, settings); $('matchNo').value = ''; $('teamNo').value = ''; renderHome(); });
 $('getSchedBtn').addEventListener('click', () => { $('pLog').innerHTML = ''; go('sched'); });
+/* a device that is also a hub: the scout side copies the hub's schedule and team list, the same as scanning its codes */
+function hubTeamsToPhone() { const T = teamsDB.hub; if (T?.list?.length) teamsDB.phone = {event: T.event, list: T.list.map(([t, nm]) => [t, nm || ''])}; }
+$('useHubSched').addEventListener('click', () => {
+  const h = sched.hub; if (!h?.rows?.length) return;
+  sched.phone = {event: h.event, rows: Object.fromEntries(h.rows.map(r => [r[0], r.slice(1, 7)]))}; save(K_SCHED, sched);
+  hubTeamsToPhone(); save(K_TEAMS, teamsDB);
+  toast(`${h.event}: ${h.rows.length} matches on the scout side`); renderHome();
+});
 $('schedDone').addEventListener('click', () => { $('matchNo').value = ''; $('teamNo').value = ''; go('home'); });
 function phoneSched(text, how) {
   try { const msg = loadSchedText(text); $('pLog').insertAdjacentHTML('afterbegin', `<div style="padding:4px 0;border-bottom:1px solid var(--line)"><span class="tag ok">${how}</span> ${esc(msg)}</div>`); toast(/team list/.test(msg) ? 'Team list loaded' : 'Schedule loaded'); if (navigator.vibrate) navigator.vibrate(80); return true; }
@@ -1077,6 +1091,9 @@ function renderPreHome() {
   const all = new Set([...(TL ? TL.list.map(x => x[0]) : []), ...(sp ? Object.values(sp.rows).flat().filter(t => t > 0) : [])]);
   const todo = [...all].filter(t => !preP[t]).sort((a, b) => a - b);
   $('preGetTeams').textContent = TL ? `Update team list from hub (${TL.list.length} teams)` : 'Get team list from hub';
+  { const H = teamsDB.hub, same = H && TL && TL.event === H.event && TL.list.length === H.list.length;
+    $('preUseHub').classList.toggle('hide', !H?.list?.length || !!same);
+    if (H?.list?.length) $('preUseHub').textContent = `Use this device's hub team list (${H.event}, ${H.list.length} teams)`; }
   $('preTodo').innerHTML = todo.length ? `<p class="mute" style="margin:12px 0 0">Teams at ${esc(ev)} not pre-scouted on this phone (${todo.length} of ${all.size}):</p><div class="pills">${todo.map(t => `<button data-pt="${t}">${t}${phoneName(t) ? ` <span class="mute" style="font-weight:400">${esc(phoneName(t).slice(0, 16))}</span>` : ''}</button>`).join('')}</div>`
     : all.size ? `<p class="mute" style="margin:12px 0 0">All ${all.size} teams at ${esc(ev)} are pre-scouted on this phone.</p>` : '';
 }
@@ -1086,6 +1103,7 @@ function openPre(t) {
 }
 function renderPreEntry() { const r = preP[state.edit]; if (!r) { go('home'); return; } $('preName').textContent = phoneName(state.edit); fillForm($('preForm'), r); renderPhotoSpots(); }
 $('preGetTeams').addEventListener('click', () => { $('pLog').innerHTML = ''; go('sched'); });
+$('preUseHub').addEventListener('click', () => { hubTeamsToPhone(); save(K_TEAMS, teamsDB); toast(`${teamsDB.phone.event}: ${teamsDB.phone.list.length} teams on the scout side`); renderPreHome(); });
 bindForm($('preForm'), () => preP[state.edit], r => { r.ts = nowTs(); r.sent = false; r.scout = settings.scout || r.scout; save(K_PRE_P, preP); });
 $('preScout').addEventListener('input', e => { settings.scout = e.target.value; save(K_SET, settings); });
 $('preOpen').addEventListener('click', () => {
@@ -1284,6 +1302,24 @@ function importText(text, how) {
   if (navigator.vibrate) navigator.vibrate(80);
   const dup = !added && !updated; scanSound(dup ? 'dup' : true); renderHubCount(); renderBak(); if (state.tab === 'scan') renderMissing(); return dup ? 'dup' : true;
 }
+/* a device that is a scout and a hub: what it scouted (not yet sent) goes into its own hub, as if scanned */
+const ownPhotos = () => PH.all('phone').filter(p => !PH.list('hub', p.team).some(x => x.id === p.id));
+const ownWaiting = () => ({m: Object.values(phone).filter(r => !r.sent), p: Object.values(preP).filter(r => !r.sent), ph: ownPhotos()});
+function renderOwn() {
+  const w = ownWaiting(), n = w.m.length + w.p.length + w.ph.length;
+  $('ownCard').classList.toggle('hide', !n);
+  if (n) $('ownMsg').textContent = [w.m.length && `${w.m.length} match${w.m.length === 1 ? '' : 'es'}`, w.p.length && `${w.p.length} pre-scouting`, w.ph.length && `${w.ph.length} photo${w.ph.length === 1 ? '' : 's'}`]
+    .filter(Boolean).join(', ') + ' scouted on this device and not yet sent to a hub.';
+}
+$('ownAdd').addEventListener('click', async () => {
+  const w = ownWaiting(), big = 1e9; soundHold = true;
+  const ok = [...(w.m.length ? chunks(w.m, big) : []), ...(w.p.length ? preChunks(w.p, big) : [])].map(c => importText(c.text, 'This device')).every(Boolean);
+  soundHold = false;
+  if (ok) { w.m.forEach(r => r.sent = true); w.p.forEach(r => r.sent = true); save(K_PHONE, phone); save(K_PRE_P, preP); }
+  const nph = w.ph.length ? await PH.load('hub', w.ph, false, Date.now()) : 0;
+  if (nph) logLine(`<span class="tag ok">This device</span> ${nph} robot photo${nph === 1 ? '' : 's'} added`);
+  scanSound(ok); renderHubCount(); renderMissing();
+});
 function importPre(text, how) {
   let d; try { d = decodePre(text); } catch (e) { logLine(`<span class="tag">Not added</span> ${esc(e.message)}`); scanSound(false); return false; }
   let added = 0, updated = 0, older = 0, same = 0;
@@ -2118,6 +2154,7 @@ function renderCoverage() {
 $('covMissOnly').addEventListener('change', renderCoverage);
 // on the Scan tab: what the lead scout still needs to collect, newest first
 function renderMissing() {
+  renderOwn();
   const miss = coverage().filter(r => r.due).reverse().flatMap(r => r.cells.filter(c => c.st === 'miss').map(c => ({m:r.m, ...c})));
   $('missCard').classList.toggle('hide', !sched.hub);
   $('missList').innerHTML = !miss.length ? '<p class="mute" style="margin:0">Nothing missing from the matches played so far.</p>'
@@ -2357,6 +2394,7 @@ function newEvent(kind) {
       hub = {}; preHub = {}; picks = {}; sched.hub = null; teamsDB.hub = null; evInfo = null; save(K_EVINFO, evInfo); roster.shifts = []; settings.eventKey = ''; state.pv = null;
       if (cloud.url) { cloud = {url:'', pw:'', auto:cloud.auto, sent:{}}; saveCloud(); cloudErr = ''; }
       save(K_HUB, hub); save(K_PRE_H, preHub); save(K_PICK, picks); save(K_ROSTER, roster);
+      cloud.metaAt = {}; saveCloud(); // the emptied pick list and rotation are not changes to share
     } else { phone = {}; preP = {}; sched.phone = null; teamsDB.phone = null; save(K_PHONE, phone); save(K_PRE_P, preP); }
     save(K_SCHED, sched); save(K_TEAMS, teamsDB); save(K_SET, settings); PH.clear(kind).catch(() => {});
     hubK ? (state.tab = 'event', renderHub(), renderCloud()) : show();
@@ -2551,22 +2589,35 @@ window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude
 
 /* ---------- cloud sync (Google Sheet) ----------
    A hub with internet sends what it has to a Google Sheet the team owns (through the Apps Script in sheet-sync.gs)
-   and gets back what other hubs sent: matches, pre-scouting, the schedule and the team list. Pick list tags and
-   notes stay on each hub. Each record is sent once, and again only when it changes. Where two hubs have the same
+   and gets back what other hubs sent: matches, pre-scouting, the schedule, the team list, the event, the pick list
+   and the scout rotation (with our team number), so another lead scout's hub can take over. Photos stay on each hub
+   (too big for a sheet): move them with a backup file. Each record is sent once, and again only when it changes. Where two hubs have the same
    record, the newer one wins, as with backups. With no signal nothing is lost: changes wait and go at the next try. */
 const K_CLOUD = 'scout.cloud';
-let cloud = load(K_CLOUD, {url:'', pw:'', auto:true, sent:{}});
+let cloud = load(K_CLOUD, {url:'', pw:'', auto:true, sent:{}}); cloud.metaAt ||= {};
 const saveCloud = () => localStorage.setItem(K_CLOUD, JSON.stringify(cloud)); // not through save(): no backup rewrite
 const hsh = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36) + s.length.toString(36); };
 const recBody = r => { const {got, sent, ...b} = r; return JSON.stringify(b); };
 /* the schedule and team list carry `at`, the time they last changed on any hub, so the newest copy wins */
-const META = {sched: () => sched.hub, teams: () => teamsDB.hub, event: () => evInfo};
+/* the pick list (this event's tags, Picked marks and notes) and the scout rotation (with our team number) travel
+   as one item each, the whole thing: the newest change wins, so one lead scout edits them at a time.
+   Their change time is kept in cloud.metaAt; they are sent only once changed here. A hub's first sync after
+   connecting takes the sheet's copy and sends nothing, so a new hub's empty pick list never wipes the team's. */
+const WRAP = {
+  picks: {get: () => ({ev: pickEv(), tags: picks[pickEv()] || {}}),
+    put: o => { picks[o.ev] = o.tags || {}; return [K_PICK, picks]; }},
+  roster: {get: () => ({names: roster.names, len: roster.len, shifts: roster.shifts, ourTeam: settings.ourTeam || ''}),
+    put: o => { roster = {names: o.names || [], len: o.len || 6, shifts: o.shifts || []}; settings.ourTeam = o.ourTeam || ''; return [K_ROSTER, roster, K_SET, settings]; }},
+};
+const wrapItem = k => cloud.metaAt[k] ? {...WRAP[k].get(), at: cloud.metaAt[k]} : null;
+const META = {sched: () => sched.hub, teams: () => teamsDB.hub, event: () => evInfo, picks: () => wrapItem('picks'), roster: () => wrapItem('roster')};
 const META_STORE = {sched: [K_SCHED, () => sched], teams: [K_TEAMS, () => teamsDB], event: [K_EVINFO, () => evInfo]};
-const metaHash = k => META[k]() ? hsh(JSON.stringify({...META[k](), at:0})) : '';
+const metaHash = k => WRAP[k] ? hsh(JSON.stringify(WRAP[k].get())) : META[k]() ? hsh(JSON.stringify({...META[k](), at:0})) : '';
 const metaHash2 = k => META[k]() ? hsh(JSON.stringify({...META[k](), at:0, got:0})) : '';
-const metaSeen = {sched: metaHash('sched'), teams: metaHash('teams'), event: metaHash2('event')};
+const metaSeen = {sched: metaHash('sched'), teams: metaHash('teams'), event: metaHash2('event'), picks: metaHash('picks'), roster: metaHash('roster')};
 function stampMeta(k) {
   const h = k === 'event' ? metaHash2(k) : metaHash(k); if (h === metaSeen[k]) return; metaSeen[k] = h;
+  if (WRAP[k]) { cloud.metaAt[k] = Date.now(); saveCloud(); return; }
   if (META[k]()) { META[k]().at = Date.now(); const [key, obj] = META_STORE[k]; localStorage.setItem(key, JSON.stringify(obj())); }
 }
 function cloudItems() {
@@ -2596,14 +2647,16 @@ async function cloudSync(manual) {
   let sent = 0, got = 0;
   try {
     // 1. send what changed here, a few hundred at a time
-    const c = cloudItems(), stamp = ms => localStamp(ms);
+    const c = cloudItems(), stamp = ms => localStamp(ms), first = !cloud.lastSync;
+    if (first) c.e = c.e.filter(it => !WRAP[it.key]); // first sync on this sheet: take its pick list and rotation first
     const tables = [
       {name:'Matches', head:['updated','match','team','color','scout', ...F.map(f => f.id), 'total_pts', 'comment'], items:c.m.filter(isPending),
         row: it => [stamp(it.r.ts * 60000), it.r.match, it.r.team, it.r.color || '', it.r.scout || '', ...F.map(f => it.r.v[f.id] ?? ''), score(it.r).total, it.r.comment || '']},
       {name:'Pre-scouting', head:['updated','team','name','scout', ...P.map(f => f.id)], items:c.p.filter(isPending),
         row: it => [stamp(it.r.ts * 60000), it.r.team, hubName(it.r.team), it.r.scout || '', ...P.map(f => preTxt(f, it.r.v[f.id]))]},
       {name:'Event', head:['updated','what'], items:c.e.filter(isPending),
-        row: it => { const o = JSON.parse(it.data); return [it.ts ? stamp(it.ts) : '', it.key === 'sched' ? `Schedule for ${o.event}: ${o.rows.length} matches` : it.key === 'event' ? `Event: ${o.name} (${o.key}), ${o.start} to ${o.end}` : `Team list for ${o.event}: ${o.list.length} teams`]; }},
+        row: it => { const o = JSON.parse(it.data); return [it.ts ? stamp(it.ts) : '', it.key === 'sched' ? `Schedule for ${o.event}: ${o.rows.length} matches` : it.key === 'event' ? `Event: ${o.name} (${o.key}), ${o.start} to ${o.end}`
+          : it.key === 'picks' ? `Pick list for ${o.ev}: ${Object.keys(o.tags || {}).length} teams` : it.key === 'roster' ? `Scout rotation: ${(o.names || []).length} scouts, ${(o.shifts || []).length} shifts${o.ourTeam ? ', our team ' + o.ourTeam : ''}` : `Team list for ${o.event}: ${o.list.length} teams`]; }},
     ];
     for (const t of tables) for (let i = 0; i < t.items.length; i += 250) {
       const part = t.items.slice(i, i + 250);
@@ -2622,9 +2675,10 @@ async function cloudSync(manual) {
       if (take(preHub[s.key], id, s)) { r.v = {...bp, ...r.v}; r.got = 0; preHub[s.key] = r; chP = true; got++; }
       if (hsh(recBody(preHub[s.key])) === hsh(s.data)) cloud.sent[id] = hsh(s.data); });
     (T.Event || []).forEach(s => { let o; try { o = JSON.parse(s.data); } catch { return; } const k = s.key; if (!META[k]) return;
-      if (!META[k]() || (o.at || 0) > (META[k]().at || 0)) {
+      if (!META[k]() || (o.at || 0) > (META[k]().at || 0) || (first && WRAP[k])) {
         cloudApplying = true;
-        if (k === 'sched') { sched.hub = o; metaSeen.sched = metaHash('sched'); save(K_SCHED, sched); }
+        if (WRAP[k]) { const st = WRAP[k].put(o); cloud.metaAt[k] = o.at; metaSeen[k] = metaHash(k); for (let i = 0; i < st.length; i += 2) save(st[i], st[i + 1]); }
+        else if (k === 'sched') { sched.hub = o; metaSeen.sched = metaHash('sched'); save(K_SCHED, sched); }
         else if (k === 'event') { evInfo = o; metaSeen.event = metaHash2('event'); save(K_EVINFO, evInfo); }
         else { teamsDB.hub = o; metaSeen.teams = metaHash('teams'); save(K_TEAMS, teamsDB); }
         cloudApplying = false; got++;
@@ -2663,7 +2717,7 @@ function renderCloud() {
     <p style="margin-top:0">${cloudBusy ? '<span class="tag ok">Syncing…</span>' : cloudErr ? `<span class="tag">Not synced</span> ${esc(cloudErr)}` : cloud.lastSync ? `<span class="tag ok">Synced</span> ${when(cloud.lastSync)}` : '<span class="tag ok">Connected</span>'}
     ${n ? `<br><b>${n}</b> record${n === 1 ? '' : 's'} waiting to send.` : ''}${cloud.event ? `<br>Sheet's event: <b>${esc(cloud.event)}</b>` : ''}</p>
     <label class="chk"><input type="checkbox" id="clAuto"${cloud.auto ? ' checked' : ''}> Keep in sync by itself (sends changes as they happen, checks for others' every 2 minutes)</label>
-    <p class="mute">Matches, pre-scouting, the schedule and the team list are shared. Pick list tags and notes stay on this hub. Records deleted here are not deleted from the sheet.</p>
+    <p class="mute">Matches, pre-scouting, the schedule, the team list, the pick list and the scout rotation are shared with every hub on this sheet, so another lead scout's phone can take over. The pick list and rotation go whole: the newest change wins, so edit them on one hub at a time. Photos are not shared: move them with a backup file. Records deleted here are not deleted from the sheet.</p>
     <div class="row"><button class="go" id="clSync">Sync now</button>${cloud.sheet ? `<a class="btnlink" href="${esc(cloud.sheet)}" target="_blank" rel="noopener">Open the sheet</a>` : ''}<button id="clOff">Disconnect</button></div>`;
 }
 document.addEventListener('click', async e => {
@@ -2671,18 +2725,19 @@ document.addEventListener('click', async e => {
   if (id === 'clConnect') {
     const url = $('clUrl').value.trim(), pw = $('clPw').value;
     if (!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(url)) { $('clMsg').textContent = 'That doesn\'t look like an Apps Script link. It starts with https://script.google.com/ and ends in /exec.'; return; }
-    cloud = {...cloud, url, pw, sent:{}}; $('clMsg').textContent = 'Checking…';
+    cloud = {...cloud, url, pw, sent:{}, lastSync:0}; $('clMsg').textContent = 'Checking…';
     try { await cloudCall('ping'); saveCloud(); renderCloud(); cloudSync(true); }
     catch (err) { cloud.url = ''; $('clMsg').textContent = err.message; }
   }
   if (id === 'clSync') cloudSync(true);
-  if (id === 'clOff') ask('Disconnect this hub from the sheet? Its data stays here and in the sheet.', 'Disconnect', () => { cloud = {url:'', pw:'', auto:cloud.auto, sent:{}}; saveCloud(); cloudErr = ''; renderCloud(); });
+  if (id === 'clOff') ask('Disconnect this hub from the sheet? Its data stays here and in the sheet.', 'Disconnect', () => { cloud = {url:'', pw:'', auto:cloud.auto, sent:{}, metaAt:cloud.metaAt}; saveCloud(); cloudErr = ''; renderCloud(); });
   if (id === 'cloudChip') { state.tab = 'data'; renderHub(); }
 });
 document.addEventListener('change', e => { if (e.target.id === 'clAuto') { cloud.auto = e.target.checked; saveCloud(); if (cloud.auto) cloudSoon(); } });
 // every save: restamp a changed schedule or team list, and send changes to the sheet soon
 { const before = onSave; onSave = k => { before?.(k); if (k === K_SCHED) stampMeta('sched'); if (k === K_TEAMS) stampMeta('teams'); if (k === K_EVINFO) stampMeta('event');
-  if ([K_HUB, K_PRE_H, K_SCHED, K_TEAMS, K_EVINFO].includes(k)) { if (!cloudApplying) cloudSoon(); else renderCloud(); } }; }
+  if (k === K_PICK) stampMeta('picks'); if (k === K_ROSTER || k === K_SET) stampMeta('roster');
+  if ([K_HUB, K_PRE_H, K_SCHED, K_TEAMS, K_EVINFO, K_PICK, K_ROSTER].includes(k) || (k === K_SET && cloud.metaAt.roster && cloud.sent['e:roster'] !== hsh(JSON.stringify(META.roster())))) { if (!cloudApplying) cloudSoon(); else renderCloud(); } }; }
 renderBak(); AUTO.init(); PH.init(); renderCloud(); setTimeout(() => tbaTick(false), 5000); if (cloud.url && cloud.auto) cloudSoon();
 // ask the browser not to clear this app's storage when the device runs low on space
 navigator.storage?.persist?.().catch(() => {});

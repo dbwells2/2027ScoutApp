@@ -77,7 +77,9 @@ Everything lives in the browser's localStorage. Keys:
 - `scout.teams.hub.info`: team details from TBA keyed by team number, `{school, city, state, country, rookie, web}` (`tbaTeams` / `tbaFillTeamInfo`). Part of the team list, so backups and cloud sync carry it.
 - `scout.eventinfo`: the event from TBA `{key, name, short, start, end, venue, city, state, country, week, type, web, at, got}` (`tbaEventInfo`, shown by `renderHubEvent`). Synced through the sheet's Event tab as a third item next to the schedule and team list (`META` in the cloud sync section), and kept in hub backups.
 - `scout.schedule.hub.ranks`: from TBA rankings, `{team: [rank, ranking score, wins, losses, ties]}`. Numbers from TBA get the CSS class `tba` (purple tint, `--tba`) everywhere they are shown; keep that when adding columns.
-- `scout.schedule` `{hub, phone}`, `scout.teams` `{hub, phone}`, `scout.picks`, `scout.roster`, `scout.settings`, `scout.cloud` (hub only: sheet link and password).
+- `scout.schedule` `{hub, phone}`, `scout.teams` `{hub, phone}`, `scout.picks`, `scout.roster`, `scout.settings`, `scout.cloud` (hub only: sheet link and password; `metaAt` holds when the pick list and rotation last changed, for sync).
+- Scout and hub sides are separate even on one device. A device that is both copies the hub's schedule and team list to its scout side with **Use this device's hub schedule** (Scout) / **Use this device's hub team list** (Pre-scout), and adds its own unsent scouting to its hub from the Scan tab card **Scouted on this device** (`renderOwn`), as if scanned.
+- Cloud sync shares matches, pre-scouting, schedule, team list, event, pick list (this event's) and scout rotation with our team number (`WRAP` in the cloud sync section; whole items, newest wins), so several lead scouts' hub phones stay alike and any one can take over. Photos don't sync. A hub's first sync after connecting takes the sheet's pick list and rotation without sending its own.
 
 Uninstalling the app does not clear this data; the browser keeps it per site. The **Start a new event** button does.
 

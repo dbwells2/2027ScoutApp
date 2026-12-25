@@ -6,7 +6,7 @@
    After changing this file, deploy again with Deploy > Manage deployments > edit (pencil) > Version: New version,
    so the link stays the same.
 
-   The sheet gets one tab per kind of data: Matches, Pre-scouting and Event (schedule, team list and event details).
+   The sheet gets one tab per kind of data: Matches, Pre-scouting and Event (schedule, team list, event details, pick list and scout rotation).
    Each row is one record; the last two columns (ts, data) are what the app reads back, so leave them alone.
    You can sort or filter a copy, but don't edit or delete rows here: hubs would just put them back.
    One sheet holds one event. For the next event, make a copy of the empty sheet (or clear its tabs). */

@@ -50,10 +50,13 @@ Phones have a **Pre** mode: one page per team (drive, weight, size, auto, what i
   - **Most accurate scouts:** splits each alliance's gap from the official score among its three scouts, the way OPR splits a score among robots, and ranks scouts by it. It also flags scouts who count high or low.
 - **Data:** CSV exports (matches, teams, pre-scouting) and **Backup**.
 
-## Cloud sync (Google Sheet)
-Hubs with internet can share data through a Google Sheet the team owns: a phone collecting codes in the stands uploads, and the hub in the pits (and anyone else running Hub) gets the same data. Shared through the sheet: matches, pre-scouting answers, the schedule (with official scores, rankings and replays), the team list (with school and city) and the event's name, dates and place. Stays on each hub: pick list tags and notes, the scout rotation, photos, settings, backups, and the TBA key and sheet link/password.
+## Lead scout who also scouts
+Scout and Hub keep their data apart, even on one device. On a device that is a hub, the Scout tab offers **Use this device's hub schedule** and Pre-scout offers **Use this device's hub team list**. On the hub's Scan tab, **Scouted on this device → Add to this hub** adds the matches, pre-scouting and photos scouted on that device, as if scanned.
 
-**Setting up another hub:** open the app in Hub mode, **Data → Cloud sync**, paste the link and password, **Connect**. Everything shared arrives on the first sync. Type **Our team** (Preview tab) on each hub. Only one hub needs the TBA key; it keeps scores and rankings coming for all of them. Where two hubs have the same record, the newer one wins. Scouts' phones still send by QR and need no internet.
+## Cloud sync (Google Sheet)
+Hubs with internet can share data through a Google Sheet the team owns: a phone collecting codes in the stands uploads, and the hub in the pits (and anyone else running Hub) gets the same data. Shared through the sheet: matches, pre-scouting answers, the schedule (with official scores, rankings and replays), the team list (with school and city), the event's name, dates and place, the pick list (tags, Picked marks, notes) and the scout rotation with our team number. Stays on each hub: photos, settings, backups, and the TBA key and sheet link/password. The pick list and rotation go as a whole and the newest change wins, so edit them on one hub at a time.
+
+**Setting up another hub:** open the app in Hub mode, **Data → Cloud sync**, paste the link and password, **Connect**. Everything shared arrives on the first sync, so any lead scout's hub phone can take over: the first lead scout sets the event up, the others connect and sync down, and all keep syncing on mobile data. A hub's first sync takes the sheet's pick list and rotation rather than sending its own. Photos don't sync: move them with a backup file. Only one hub needs the TBA key; it keeps scores and rankings coming for all of them. Where two hubs have the same record, the newer one wins. Scouts' phones still send by QR and need no internet.
 
 **At events, use cellular data, never a phone's Wi-Fi hotspot: FIRST doesn't allow hotspots.** With no signal nothing is lost; changes wait and go at the next try.
 
