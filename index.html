@@ -1377,8 +1377,9 @@ function addPasted(how) {
   if (!codes.length) { $('pasteMsg').textContent = 'No scouting code found in the box. Each code starts with SCOUT1| or PRE1|.'; scanSound(false); return; }
   soundHold = true; const res = codes.map(c => importText(c, how)), left = codes.filter((c, i) => !res[i]); soundHold = false;
   scanSound(left.length ? false : res.every(r => r === 'dup') ? 'dup' : true);
-  box.value = left.join('\n'); if (speed) logLine(speed);
-  $('pasteMsg').textContent = codes.length > 1 || left.length ? `${codes.length - left.length} of ${codes.length} code${codes.length === 1 ? '' : 's'} added.${left.length ? ' The rest are still in the box: see Imports below for why.' : ''}` : '';
+  // a scan that failed is not kept: it would be tried (and buzz) again with every later scan. Imports says why; scan it again.
+  const keep = how !== 'Scanner'; box.value = keep ? left.join('\n') : ''; if (speed) logLine(speed);
+  $('pasteMsg').textContent = codes.length > 1 || left.length ? `${codes.length - left.length} of ${codes.length} code${codes.length === 1 ? '' : 's'} added.${left.length ? (keep ? ' The rest are still in the box: see Imports below for why.' : ' See Imports below for why, then scan that phone again.') : ''}` : '';
 }
 $('pasteBtn').addEventListener('click', () => addPasted('Pasted'));
 /* with "Add by itself" on: a scanner ends each scan with Enter, so once the box ends in a line break, add what

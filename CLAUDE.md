@@ -30,7 +30,8 @@ The 2025 game fields are placeholders until the 2027 game is announced (kickoff 
 | `brand/logo-original.webp` | The original logo image all branding was cut from. |
 | `docs/scanner-practice.html` | Standalone scanner training page (not part of the app). Its hub sounds copy `scanSound` in `index.html`: if those change, change it too. |
 | `docs/help-sheet.html` | One-page printable help sheet (scouts, lead scout, hub sounds, checklist, fixes). Not part of the app. When a button name, sound or workflow it mentions changes, update it. |
-| `docs/scanner-codes.html` | One-page printable sheet of the scanner's setup barcodes, drawn from the NT-1228BL manual. A different scanner needs its own codes. |
+| `docs/scanner-codes.html` | One-page printable sheet of the scanner's setup barcodes (2.4G USB receiver), drawn from the NT-1228BL manual. A different scanner needs its own codes. |
+| `docs/scanner-switch.html` | One-page printable sheet for switching the scanner between Bluetooth (backup only, too slow) and the receiver. |
 | `app-qr.svg` | QR code that opens the app on a phone (shown in the README). |
 
 The only outside dependency is jsQR 1.4.0 from jsDelivr (camera QR reading), cached by the service worker after first load.
