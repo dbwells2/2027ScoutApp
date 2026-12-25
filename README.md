@@ -94,4 +94,13 @@ Start with these, in the repo:
 - [`docs/DECISIONS.md`](docs/DECISIONS.md): why the app works the way it does.
 - [`docs/KICKOFF-2027.md`](docs/KICKOFF-2027.md): what to bring and the steps for the 2027 game.
 - [`docs/SCANNER.md`](docs/SCANNER.md): the barcode scanner we chose and how to set it up.
-- Printable pages: [help sheet](https://dbwells2.github.io/2027ScoutApp/docs/help-sheet.html) (one page to carry at events), [scanner codes](https://dbwells2.github.io/2027ScoutApp/docs/scanner-codes.html) (setup barcodes) and [scanner practice](https://dbwells2.github.io/2027ScoutApp/docs/scanner-practice.html).
+- Printable pages: [help sheet](https://dbwells2.github.io/2027ScoutApp/docs/help-sheet.html) (one page to carry at events), [scanner codes](https://dbwells2.github.io/2027ScoutApp/docs/scanner-codes.html) (setup barcodes, 2.4G receiver), [Bluetooth or receiver](https://dbwells2.github.io/2027ScoutApp/docs/scanner-switch.html) (switching the scanner), [beta tester slides](https://dbwells2.github.io/2027ScoutApp/docs/beta-guide-slides.html) (setup walkthrough with speaker notes) and [scanner practice](https://dbwells2.github.io/2027ScoutApp/docs/scanner-practice.html).
+
+## Handing the project to someone else
+Everything about the app (code, docs, decisions, follow-up ideas, printable pages) is in this repo; nothing lives only in one person's chat history. What belongs to a person's accounts, and needs handing over:
+- **This GitHub repo** (owner `dbwells2`). Either add the new person as a collaborator (Settings → Collaborators; nothing else changes), or transfer the repo. **A transfer changes the app's address** (`https://<new owner>.github.io/2027ScoutApp/`): GitHub redirects the repo page but not the Pages site, so installed phones and printed QR codes would stop working. After a transfer, update `APP_URL` in `index.html`, the links in this README, `CLAUDE.md`, `docs/SCANNER.md` and `docs/help-sheet.html`, and make new QR images (`app-qr.svg`, and the practice-page QR in the help sheet). Collaborator access avoids all that.
+- **The Google Sheet and its Apps Script** for cloud sync run under the account that deployed them. Share the sheet with the new person, or have them make their own (README steps above) and give hubs the new link and password.
+- **The TBA read key** is personal: each lead scout's hub uses its own, from their TBA account.
+- **The scanner** keeps its settings; the printed scanner codes sheet redoes them. Keep the NT-1228BL manual PDF with the scanner kit (it is NETUM's, so it isn't in this public repo).
+- **Claude artifacts** (private pages in the original author's Claude account) can't be opened by anyone else. Everything in them is saved here: the printable pages in `docs/`, and the beta tester setup slides as `docs/beta-guide-slides.html`.
+

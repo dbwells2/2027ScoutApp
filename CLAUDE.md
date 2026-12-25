@@ -32,6 +32,7 @@ The 2025 game fields are placeholders until the 2027 game is announced (kickoff 
 | `docs/help-sheet.html` | One-page printable help sheet (scouts, lead scout, hub sounds, checklist, fixes). Not part of the app. When a button name, sound or workflow it mentions changes, update it. |
 | `docs/scanner-codes.html` | One-page printable sheet of the scanner's setup barcodes (2.4G USB receiver), drawn from the NT-1228BL manual. A different scanner needs its own codes. |
 | `docs/scanner-switch.html` | One-page printable sheet for switching the scanner between Bluetooth (backup only, too slow) and the receiver. |
+| `docs/beta-guide-slides.html` | The beta tester setup slides, with speaker notes, copied from a Claude slide deck (current as of December 24, 2026). Built from the deck's slide files; to change it, edit the deck (or this file directly once the deck is gone). The other docs win where they differ. |
 | `app-qr.svg` | QR code that opens the app on a phone (shown in the README). |
 
 The only outside dependency is jsQR 1.4.0 from jsDelivr (camera QR reading), cached by the service worker after first load.
@@ -64,6 +65,7 @@ Search for these section markers (`/* ---------- name ---------- */`):
 - **backup**: save/load backup files, auto-backup (File System Access API, Chrome desktop/Chromebook only), Start a new event.
 - `tbaTeams` / `tbaFillTeamInfo` (team details), `tbaEventInfo` / `renderHubEvent` (event header).
 - `tbaRead` / `tbaTick` (near the TBA button, Event tab): reading TBA, and the automatic score updates every `TBA_EVERY` minutes on a hub with a key.
+- On the Scan tab, each scanner import logs a **Speed** line (characters a second) in Imports (`scanT0`/`scanT1`, `addPasted`); a scan that fails its check is cleared from the box so it doesn't buzz again on later scans.
 - **mode switch & boot**.
 - **cloud sync (Google Sheet)**.
 
