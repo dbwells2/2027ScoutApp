@@ -2895,9 +2895,9 @@ async function cloudCall(op, extra = {}) {
   try {
     const r = await fetch(cloud.url, {method:'POST', body:JSON.stringify({op, pw:cloud.pw, event:sched.hub?.event || teamsDB.hub?.event || '', ...extra}), signal:ctl.signal});
     let j; try { j = await r.json(); } catch { throw new Error(r.ok ? 'The link answered, but not as the scouting script. Check that it ends in /exec.' : 'The sheet answered with error ' + r.status); }
-    if (!j.ok) { if (j.code === 'pw') setRole('', ''); throw Object.assign(new Error(j.error || 'The sheet refused'), {fromSheet:true}); }
+    if (!j.ok) { if (j.code === 'pw') { cloud.badPw = true; setRole('', ''); } throw Object.assign(new Error(j.error || 'The sheet refused'), {fromSheet:true}); }
     if (j.sheet) cloud.sheet = j.sheet; if (j.event) cloud.event = j.event;
-    setRole(j.role || '', j.scout || ''); // an older script sends no role: this hub then only reads
+    cloud.badPw = false; setRole(j.role || '', j.scout || ''); // an older script sends no role: this hub then only reads
     return j;
   } catch (e) {
     if (e.fromSheet) throw e;
@@ -2987,8 +2987,8 @@ function renderCloud() {
   }
   const n = cloud.role === 'hub' ? cloudPending() : 0;
   const role = cloud.role === 'hub' ? '<p><span class="tag ok">Hub</span> Connected with the hub password: this hub can scan, edit and send. Disconnecting locks it.</p>'
-    : `<p><span class="tag">Read-only</span> ${cloud.role === 'read' ? 'Connected with the read password: this hub shows the team\'s data and changes nothing.' : 'The sheet\'s script is older: paste the new sheet-sync.gs into it, set its three passwords and deploy a new version. Until then this hub only reads.'}</p>
-      <label for="clPw2">Lead scouts: hub password</label><div class="row"><input id="clPw2" type="password" autocomplete="off" style="flex:1;min-width:10em"><button class="go" id="clUnlock">Unlock</button></div><p class="mute" id="clMsg2" style="margin:4px 0 0"></p>`;
+    : `<p><span class="tag">Read-only</span> ${cloud.role === 'read' ? 'Connected with the read password: this hub shows the team\'s data and changes nothing.' : cloud.badPw ? 'The password saved on this hub doesn\'t work any more (the sheet\'s passwords changed). Type the read password to view, or the hub password to scan and edit.' : 'The sheet\'s script is older: paste the new sheet-sync.gs into it, set its three passwords and deploy a new version. Until then this hub only reads.'}</p>
+      <label for="clPw2">${cloud.role === 'read' ? 'Lead scouts: hub password' : 'Read or hub password'}</label><div class="row"><input id="clPw2" type="password" autocomplete="off" style="flex:1;min-width:10em"><button class="go" id="clUnlock">${cloud.role === 'read' ? 'Unlock' : 'Connect'}</button></div><p class="mute" id="clMsg2" style="margin:4px 0 0"></p>`;
   el.innerHTML = `<h2>Cloud sync (Google Sheet)</h2>
     <p style="margin-top:0">${cloudBusy ? '<span class="tag ok">Syncing…</span>' : cloudErr ? `<span class="tag">Not synced</span> ${esc(cloudErr)}` : cloud.lastSync ? `<span class="tag ok">Synced</span> ${when(cloud.lastSync)}` : '<span class="tag ok">Connected</span>'}
     ${n ? `<br><b>${n}</b> record${n === 1 ? '' : 's'} waiting to send.` : ''}${cloud.event ? `<br>Sheet's event: <b>${esc(cloud.event)}</b>` : ''}${cloud.ttOld && Object.keys(tt.teams).length ? '<br><span class="tag">Tabletop not shared</span> The sheet\'s script is older: paste the new sheet-sync.gs into it and deploy a new version, so other hubs get the tabletop data.' : ''}</p>
@@ -3010,8 +3010,8 @@ document.addEventListener('click', async e => {
   if (id === 'clUnlock') {
     const pw = $('clPw2').value, old = cloud.pw, oldRole = cloud.role; if (!pw) return;
     cloud.pw = pw; $('clMsg2').textContent = 'Checking…';
-    try { await cloudCall('ping'); if (cloud.role !== 'hub') throw new Error('That is not the hub password.'); saveCloud(); renderCloud(); cloudSync(true); }
-    catch (err) { cloud.pw = old; setRole(oldRole, ''); saveCloud(); renderCloud(); $('clMsg2').textContent = err.message === 'Wrong password' ? 'That is not the hub password.' : err.message; }
+    try { await cloudCall('ping'); if (cloud.role !== 'hub' && !(cloud.role === 'read' && oldRole !== 'read')) throw new Error('That is not the hub password.'); cloudErr = ''; saveCloud(); renderCloud(); cloudSync(true); }
+    catch (err) { cloud.pw = old; setRole(oldRole, ''); saveCloud(); renderCloud(); $('clMsg2').textContent = err.message === 'Wrong password' ? (oldRole === 'read' ? 'That is not the hub password.' : 'Wrong password.') : err.message; }
   }
   if (id === 'roUnlock') { state.tab = 'data'; renderHub(); setTimeout(() => ($('clPw2') || $('clPw'))?.focus(), 50); }
   if (id === 'clSync') cloudSync(true);
