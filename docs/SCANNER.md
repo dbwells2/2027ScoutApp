@@ -79,6 +79,14 @@ Also: on the Scan tab, don't tap the paste box before scanning. With it selected
 
 The scanner's "BLE" mode (manual 6.3) is a BLE serial port, not a keyboard: nothing types in that mode. A web app could in principle read it with Web Bluetooth (Chrome on Android and Chromebooks, not iPhone), but that is not built.
 
+## Battery
+
+- Charge the scanner every night of an event. It keeps scanning on its USB cable or a power bank.
+- **Check the charge:** scan code I (**Battery level**, `%BAT_VOL#`) on the [scanner codes](https://dbwells2.github.io/2027ScoutApp/docs/scanner-codes.html) sheet with the receiver plugged in. It types a line like `BAT_VOL=3.90V 76%` wherever the cursor is. Use a plain text box, not the hub's Scan tab (the line has no check line, so the hub buzzes and clears it). On its cable it types "charging" instead.
+- If the line comes out garbled (`765` for `76%`, `()` for `90`), scan it again. In December 2026 Windows Notepad garbled most lines at top speed while a plain browser text box got them clean, so test the hub's real error rate on its Scan tab, not in a notes app.
+- **Sounds (manual section 3.3):** two same-pitch beeps while scanning = low battery, charge soon; five same-pitch beeps when turned on = too low to start; three same-pitch beeps = storage error or storage full; the 30-second run of short beeps is the scanner waiting to pair with the receiver, not a battery warning.
+- Battery life on an event day is not measured yet. At 76% after a practice session it looked fine; check it at the start and end of a full day.
+
 ## How it works with the app
 1. Plug the scanner's receiver into the hub (or the scanner itself, by cable). The scanner types what it scans, like a keyboard.
 2. On the hub, open the **Scan** tab. The paste box takes the scanner's typing directly: no need to tap into it or press anything.
