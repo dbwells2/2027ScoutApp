@@ -108,7 +108,8 @@ pre,.scroll{overflow-x:auto}
 .figs div{background:var(--bg);border-radius:10px;padding:8px 12px}
 /* numbers that come from TBA's official results get this tint; plain = from our scouting */
 :root{--tba:light-dark(#ece6f7,#241d33);--tbaInk:light-dark(#5b3f99,#c3b0ec)}
-td.tba,th.tba{background:var(--tba)}th.tba{color:var(--tbaInk)}.figs div.tba{background:var(--tba)}.figs div.tba .mute{color:var(--tbaInk)}
+td.tba,th.tba{background:var(--tba)}th.tba{color:var(--tbaInk)}.figs div.tba{background:var(--tba)}
+span.tba{background:var(--tba);color:var(--tbaInk);padding:1px 6px;border-radius:6px}.figs div.tba .mute{color:var(--tbaInk)}
 .srckey{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mute);margin:4px 0 8px}.srckey i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px;border:1px solid var(--line,#ccc)}
 .srckey i.tba{background:var(--tba);border-color:transparent}.srckey i.us{background:var(--bg);border-color:var(--mute)}.figs b{display:block;font:700 34px/1.1 "Barlow Condensed"}
 video{width:100%;max-height:50vh;border-radius:12px;background:#000}
@@ -247,7 +248,7 @@ dl.pre{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0 
 
 <!-- PRE-SCOUT: one team's page -->
 <section id="v-preentry" class="hide">
-  <p id="preName" class="fl" style="margin:0 0 10px"></p>
+  <div class="card" id="preHead"></div>
   <div class="grid2" id="preForm"></div>
   <div class="card"><h3 style="margin-top:0">Robot photos</h3><div id="prePhotos"></div>
     <p class="mute" style="margin-bottom:0">Photos are too big for QR codes. They go to the hub in this phone's backup file: at the bottom of the Pre screen, <b>Save backup file</b>, send the file to the hub (USB cable, Google Drive, Nearby Share or AirDrop), then on the hub <b>Data → Load backup file</b>.</p></div>
@@ -755,8 +756,10 @@ function loadSchedText(text) {
   if (h[0] === 'SCOUT1' || h[0] === 'PRE1') throw new Error('That is a scouting code. Scan it on the hub instead.');
   if (h[0] === 'TEAMS1') {
     const event = h[1]; if (!teamsDB.phone || teamsDB.phone.event !== event) teamsDB.phone = {event, list:[]};
-    const m = new Map(teamsDB.phone.list);
-    lines.forEach(l => { const [n, nm] = l.split(','); if (+n > 0) m.set(+n, pd(nm || '')); });
+    const m = new Map(teamsDB.phone.list), info = teamsDB.phone.info ||= {};
+    lines.forEach(l => { const [n, nm, school, city, st, country, rookie] = l.split(',').map(pd); if (!(+n > 0)) return;
+      m.set(+n, nm || '');
+      if (school || city || rookie) info[+n] = {school: school || '', city: city || '', state: st || '', country: country || '', rookie: +rookie || null}; });
     teamsDB.phone.list = [...m].sort((a, b) => a[0] - b[0]); save(K_TEAMS, teamsDB);
     return `${event}, team list code ${h[2]}: ${teamsDB.phone.list.length} teams on this phone.`;
   }
@@ -979,7 +982,7 @@ $('stationPills').addEventListener('click', e => { const b = e.target.closest('b
   settings.station = +b.dataset.s; save(K_SET, settings); $('matchNo').value = ''; $('teamNo').value = ''; renderHome(); });
 $('getSchedBtn').addEventListener('click', () => { $('pLog').innerHTML = ''; go('sched'); });
 /* a device that is also a hub: the scout side copies the hub's schedule and team list, the same as scanning its codes */
-function hubTeamsToPhone() { const T = teamsDB.hub; if (T?.list?.length) teamsDB.phone = {event: T.event, list: T.list.map(([t, nm]) => [t, nm || ''])}; }
+function hubTeamsToPhone() { const T = teamsDB.hub; if (T?.list?.length) teamsDB.phone = {event: T.event, list: T.list.map(([t, nm]) => [t, nm || '']), info: {...(T.info || {})}}; }
 $('useHubSched').addEventListener('click', () => {
   const h = sched.hub; if (!h?.rows?.length) return;
   sched.phone = {event: h.event, rows: Object.fromEntries(h.rows.map(r => [r[0], r.slice(1, 7)]))}; save(K_SCHED, sched);
@@ -1101,7 +1104,24 @@ function openPre(t) {
   if (!preP[t]) { preP[t] = {team:t, ts:nowTs(), v:blankV(P), scout:settings.scout, sent:false}; save(K_PRE_P, preP); }
   state.edit = t; $('preTeam').value = ''; go('entry');
 }
-function renderPreEntry() { const r = preP[state.edit]; if (!r) { go('home'); return; } $('preName').textContent = phoneName(state.edit); fillForm($('preForm'), r); renderPhotoSpots(); }
+function renderPreEntry() { const r = preP[state.edit]; if (!r) { go('home'); return; } $('preHead').innerHTML = preHeadHtml(state.edit); fillForm($('preForm'), r); renderPhotoSpots(); }
+/* what this device knows about a team: name and TBA details from the team list (scout side first, then this device's hub),
+   and on a device that is also a hub, the team's TBA rank and record */
+function preHeadHtml(t) {
+  const nm = phoneName(t) || hubName(t), i = teamsDB.phone?.info?.[t] || teamsDB.hub?.info?.[t] || {};
+  const place = [i.city, i.state, i.country].filter(Boolean).join(', ');
+  const yr = +(String(teamsDB.phone?.event || sched.phone?.event || '').match(/^\d{4}/) || [new Date().getFullYear()])[0];
+  const seasons = i.rookie ? yr - i.rookie + 1 : 0;
+  const ev = teamsDB.phone?.event || sched.phone?.event, rk = (!ev || sched.hub?.event === ev) && sched.hub?.ranks?.[t], rec = rk ? `<span class="tba">Rank ${rk[0]} · ${rk[2]}-${rk[3]}-${rk[4]}</span>` : '';
+  const facts = [i.school && esc(i.school), place && esc(place),
+    i.rookie && (seasons > 1 ? `Rookie year ${i.rookie} (season ${seasons})` : `Rookie team (${i.rookie})`), rec].filter(Boolean);
+  const onList = (teamsDB.phone?.list || teamsDB.hub?.list || []).some(x => x[0] === +t);
+  const none = nm || facts.length ? '' : onList ? 'No name or details on the team list yet: they come from TBA on a hub with a read key.'
+    : 'Not on this phone’s team list: on the Pre screen, tap <b>Get team list from hub</b>.';
+  return `<h2 style="margin:0">Team ${t}${nm ? ' · ' + esc(nm) : ''}</h2>` +
+    [...facts, none].filter(Boolean).map(x => `<p class="mute" style="margin:4px 0 0">${x}</p>`).join('') +
+    `<p style="margin:6px 0 0"><a href="https://www.thebluealliance.com/team/${t}" target="_blank" rel="noopener">TBA page</a></p>`;
+}
 $('preGetTeams').addEventListener('click', () => { $('pLog').innerHTML = ''; go('sched'); });
 $('preUseHub').addEventListener('click', () => { hubTeamsToPhone(); save(K_TEAMS, teamsDB); toast(`${teamsDB.phone.event}: ${teamsDB.phone.list.length} teams on the scout side`); renderPreHome(); });
 bindForm($('preForm'), () => preP[state.edit], r => { r.ts = nowTs(); r.sent = false; r.scout = settings.scout || r.scout; save(K_PRE_P, preP); });
@@ -1573,10 +1593,14 @@ function renderEvent() {
     : `${of}matches ${p.first}–${p.last}, for ${who}. On each phone: Get schedule from hub.`;
   $('pushPrev').disabled = state.pushIdx === 0; $('pushNext').disabled = state.pushIdx >= parts.length - 1;
 }
-/* Team list codes (hub -> phones):  TEAMS1|event|1/2   then lines: team,name (name shortened, escaped like pre-scouting) */
+/* Team list codes (hub -> phones):  TEAMS1|event|1/2   then lines: team,name,school,city,state,country,rookie year
+   (texts shortened and escaped like pre-scouting; country left out for USA; a team without TBA details is just team,name) */
 function teamParts() {
   const T = teamsDB.hub; if (!T?.list.length) return [];
-  return packCodes(T.list, ([t, nm]) => t + ',' + pe(String(nm || '').slice(0, 24)), `TEAMS1|${clean(T.event)}`, settings.qrSize || 900)
+  const cut = (x, n) => { x = String(x || ''); return pe(x.length > n ? x.slice(0, n - 1).trimEnd() + '…' : x); };
+  return packCodes(T.list, ([t, nm]) => { const i = T.info?.[t], base = t + ',' + cut(nm, 24);
+      return i && (i.school || i.city || i.rookie) ? [base, cut(i.school, 40), cut(i.city, 20), cut(i.state, 20), cut(i.country === 'USA' ? '' : i.country, 16), i.rookie || ''].join(',') : base; },
+    `TEAMS1|${clean(T.event)}`, settings.qrSize || 900)
     .map(c => ({...c, first: c.rows[0][0], last: c.rows[c.rows.length - 1][0]}));
 }
 /* Reads a team list copied from TBA's Teams tab or the FIRST Events event page (a line with only the number,
