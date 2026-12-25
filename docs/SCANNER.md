@@ -33,7 +33,8 @@ The plan for 2027: an Android phone with internet is the main hub. It has the TB
    - Turn media volume up for the scan sounds.
    - Stay on the **Scan** tab while scanning. With another tab open and a text box selected, the scanner types into that box instead.
    - TBA updates and cloud sync keep running and don't disturb the Scan tab.
-4. **Test before the event:**
+   - **Typing on the hub with the receiver plugged in** (Samsung tablet: **Show on-screen keyboard** fixed it, December 25, 2026): the receiver counts as a physical keyboard, so Android hides the on-screen keyboard. Tapping a text box then brings up only Chrome's fill-in bar (passwords, payment, location) and no keys. To get the keyboard, turn on **Use on-screen keyboard** (Samsung: **Show on-screen keyboard**) under **Settings → … → Physical keyboard**; searching Settings for "on-screen keyboard" finds it. On a Chromebook: **Settings → Accessibility → Keyboard and text input → On-screen keyboard**. With it on, don't tap the Scan tab's paste box before scanning (see "Why the receiver" below: the keyboard app slows scans). Unplugging the receiver also brings the keyboard back.
+4. **Test before the event:** the hub must be connected with the hub password (a practice sheet is fine), and the scout phone needs the scout password.
    1. On a scout phone, **Add 12 sample matches**, then **Show QR code**.
    2. Scan it: chirp, and the hub's record count goes up.
    3. Scan it again: one short flat beep (the hub already had it).
