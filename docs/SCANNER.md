@@ -5,30 +5,31 @@ The hub can read phone QR codes with its own camera, but a handheld 2D scanner i
 **Practice first:** [scanner practice](https://dbwells2.github.io/2027ScoutApp/docs/scanner-practice.html) (file `docs/scanner-practice.html`) lets you scan six pretend phones and hear the hub's real sounds, with the scanner modes, going out of range and a locked hub screen. Good for training whoever runs the scanner.
 
 ## What we chose (December 2026)
-- **NETUM NT-1228BL** (Bluetooth and USB, 2D). It uses NETUM's L8BL firmware family, which has the settings we want:
+- **NETUM NT-1228BL** (2.4G USB receiver, Bluetooth and USB cable, 2D). It uses NETUM's L8BL firmware family, which has the settings we want:
   - **Auto-store of failed sends**: if a scan can't reach the hub (out of range), the scanner keeps it and sends it later, so nothing is lost when walking away from the hub.
   - **CR (Enter) terminator** after each code, which tells the hub a code is complete.
   - **Clear memory after upload**, so stored scans aren't sent twice.
 - The **NETUM L8BL Pro** was the first choice but isn't sold on Amazon here. Its quick start guide shows an older command set with only a plain Store mode (scan everything, upload by hand), which is less convenient.
+- **We use the 2.4G USB receiver, not Bluetooth** (decided December 24, 2026). Measured on the hub tablet: receiver about 220 characters a second, Bluetooth 12 to 55. The receiver is USB-A, so the hub needs a small USB-C adapter; keep the adapter on the receiver so they stay together.
 - The NT-1228BL memory is listed as "64 KB to 2 MB" depending on the listing. Our codes are text and a full code is about 1 KB, so even 64 KB holds dozens of codes. It only matters when scanning far from the hub.
 
-Settings are made by scanning setup barcodes. The ones we use are on one printable page, [scanner codes](https://dbwells2.github.io/2027ScoutApp/docs/scanner-codes.html) (file `docs/scanner-codes.html`), taken from the NT-1228BL manual (v1.0.0, June 2026): setup steps 1 to 9 in order, plus codes for when something goes wrong (upload, modes, pairing). None are needed at a normal event: auto-store sends stored scans by itself. Keep a printout and the manual PDF with the scanner kit. Note that sending Enter after each code is off by default on this scanner; setup step 5 turns it on.
+Settings are made by scanning setup barcodes. The ones we use are on one printable page, [scanner codes](https://dbwells2.github.io/2027ScoutApp/docs/scanner-codes.html) (file `docs/scanner-codes.html`), taken from the NT-1228BL manual (v1.0.0, June 2026): setup steps 1 to 9 in order for the receiver, plus codes for when something goes wrong (upload, modes, pairing the receiver again). A second page, [Bluetooth or receiver](https://dbwells2.github.io/2027ScoutApp/docs/scanner-switch.html) (file `docs/scanner-switch.html`), has the codes to switch between Bluetooth and the receiver, for when the receiver is lost. None are needed at a normal event: auto-store sends stored scans by itself. Keep a printout and the manual PDF with the scanner kit. Note that sending Enter after each code is off by default on this scanner; setup step 6 turns it on.
 
 ## Live scanning or storage mode
 **Use auto-store (live), not plain storage mode.** Each scan goes to the hub at once; only scans that can't reach it are stored and sent later. (Decided December 22, 2026.)
 - The hub's sound for each phone (new / already had / error) tells you right away if a code was bad or on the wrong screen, while the scout is still there. In storage mode the scanner beeps on every read, so a bad code only shows up at the dump.
 - The Scan tab's "still missing" list updates as you walk the row.
-- When the hub is a phone, carry it (pocket or lanyard) so it stays in Bluetooth range (about 10 m). Out of range, auto-store keeps the scans and sends them when you're back.
+- When the hub is a phone, carry it (pocket or lanyard) so it stays in range of the receiver. Out of range, auto-store keeps the scans and sends them when you're back.
 
 Storage mode also works: the Scan tab takes a whole batch at once. Use it only if the hub stays in one place (the pits); scan the manual's upload barcode at the hub, with clear-after-upload on. Either way nothing is lost: phones keep every match, and the hub ignores duplicates.
 
 ## Setting up (Android phone as the hub)
-The plan for 2027: an Android phone with internet is the main hub. It has the TBA key and the Google Sheet link, and the scanner pairs with it.
+The plan for 2027: an Android phone with internet is the main hub. It has the TBA key and the Google Sheet link, and the scanner's receiver plugs into it.
 
-1. **Scanner settings**, by scanning setup barcodes from the manual, in this order: factory reset; **Bluetooth HID** (keyboard) mode; keyboard language **US English**; terminator **CR / Enter**; **auto-store** of failed sends with **clear after upload**.
-2. **Pair it:** Android **Settings → Connected devices → Pair new device**, pick the scanner (it joins as a keyboard). Then **Settings → System → Keyboard (Languages & input) → Physical keyboard**: layout **English (US)**. Android may hide the on-screen keyboard while the scanner is connected; turn on **Use on-screen keyboard** there to get it back for typing.
+1. **Plug the receiver into the hub** (with the USB-C adapter).
+2. **Scanner settings:** scan setup steps 1 to 9 on the [scanner codes](https://dbwells2.github.io/2027ScoutApp/docs/scanner-codes.html) sheet, in order: factory reset; **2.4G receiver** mode; **pair with the receiver**; **receiver as keyboard**; keyboard language **US English**; **Enter** after each code; **auto-store** of failed sends with **clear after upload**; sleep after 30 minutes. Then on the hub, **Settings → System → Keyboard (Languages & input) → Physical keyboard**: layout **English (US)**. Android may hide the on-screen keyboard while the scanner is connected; turn on **Use on-screen keyboard** there to get it back for typing.
 3. **In the app** (Hub mode):
-   - Tap **Full screen**: it keeps the screen awake. If the phone locks, scans are lost: the Bluetooth link usually stays up, so the scanner thinks they arrived and doesn't store them. No hub sound after a scan means trouble; unlock and scan that phone again (phones keep their matches, so nothing is lost for good). Also set the phone's screen timeout long.
+   - Tap **Full screen**: it keeps the screen awake. If the phone locks, scans are lost: the receiver usually still takes them, so the scanner thinks they arrived and doesn't store them. No hub sound after a scan means trouble; unlock and scan that phone again (phones keep their matches, so nothing is lost for good). Also set the phone's screen timeout long.
    - Turn media volume up for the scan sounds.
    - Stay on the **Scan** tab while scanning. With another tab open and a text box selected, the scanner types into that box instead.
    - TBA updates and cloud sync keep running and don't disturb the Scan tab.
@@ -47,29 +48,26 @@ An Android phone is the easier hub, but an iPhone works. Camera scanning, TBA, c
 - **The silent switch (or Silent mode) mutes the hub's sounds.** Web pages' sounds follow it. Turn Silent off before scanning.
 - **No vibration** on a scan; iPhones don't let web pages vibrate.
 - **Keep the screen on:** Full screen only keeps the screen awake on iPhone (there's no full screen for web pages). Also set **Settings → Display & Brightness → Auto-Lock** to Never during the event.
-- **Pair** in **Settings → Bluetooth**. The on-screen keyboard hides while the scanner is connected; many scanners have a setup barcode to show or hide it.
+- **The receiver needs a USB-C iPhone** (iPhone 15 or later) or a Lightning adapter. Not tried. Over Bluetooth instead, pair in **Settings → Bluetooth**; the on-screen keyboard then hides; the manual's code `%%0S` (section 6.6) shows or hides it.
 - **The Home Screen app keeps its own data, separate from Safari.** Set up the hub (cloud sync, TBA key) in the installed app, not a Safari tab. Safari may also clear a site's data after about a week without use unless it's added to the Home Screen.
 - **No auto-backup** (same as Android): save backup files by hand.
 
-## Typing speed
+## Typing speed over Bluetooth (backup only)
 
-The scanner types each code into the hub like a keyboard, waiting 10 ms after each character by default. A full phone code is up to about 900 characters, so it can take 9 seconds or more to arrive. The manual's section 6.8 (Bluetooth keyboard transmission speed) has faster settings; the [scanner codes sheet](https://dbwells2.github.io/2027ScoutApp/docs/scanner-codes.html) has three of them (setup step 9, and G and H), as does [scanner-speed-codes.png](scanner-speed-codes.png):
+Over Bluetooth, the scanner types each code into the hub like a keyboard, waiting 10 ms after each character by default. A full phone code is up to about 900 characters, so it can take 9 seconds or more to arrive. The manual's section 6.8 (Bluetooth keyboard transmission speed) has faster settings; [scanner-speed-codes.png](scanner-speed-codes.png) has three of them:
 - `AT+HIDDLY=6`: 6 ms. Try this first.
 - `AT+HIDDLY=2`: 2 ms, the fastest, about 2 seconds for a full code.
 - `AT+HIDDLY=10`: back to the default.
 
 Some phones miss characters at high speed. Phone codes end with a check value, so a code that arrives damaged is refused with the error sound and the reason "The code came in damaged (check failed)". Rescan it. If that happens often, go one speed slower. To test a speed, scan the same full code five or six times and watch for errors.
 
-## Bluetooth is slow for long codes: use the 2.4G receiver
+## Why the receiver, not Bluetooth
 
 Over Bluetooth the scanner is a keyboard, and Android takes keyboard messages at a fixed pace (each character is a key-down and a key-up, plus Shift for capitals and symbols). That caps Bluetooth at very roughly 30 to 60 characters a second, whatever the speed setting. A one-match code (about 100 characters) is fine; a phone with many unsent matches is slow.
 
-The scanner's 2.4G USB receiver is much faster (tested December 2026: "much better, usable"). Plug it into the hub with a USB-C OTG adapter, then scan the codes in [scanner-receiver-codes.png](scanner-receiver-codes.png), from manual sections 5.2 to 5.4:
-1. `%#IFSNO$1` 2.4G transmission mode (blue light goes off)
-2. `$RF#CH0%` Start 2.4G pairing (with the receiver plugged in; it waits up to 30 seconds)
-3. `$USB#KEY` Receiver as keyboard
+The scanner's 2.4G USB receiver is about ten times faster: about 220 characters a second, so a phone's 12 unsent matches arrive in under 4 seconds. Its setup (manual sections 5.2 to 5.4) is setup steps 2 to 4 on the scanner codes sheet. The switch sheet goes back and forth.
 
-`%#IFSNO$4` (setup step 2) goes back to Bluetooth.
+The manual has receiver speed settings (section 5.4: high, medium, low; we use high, the code in step 4), but says the scanner's own USB speed (section 4.2) must be set to match, or long codes break. Not needed so far. If codes often buzz as damaged with the receiver, that is the place to look.
 
 The hub's Imports list shows each scan's speed ("752 characters in 4.0 s"), for comparing setups.
 
@@ -78,12 +76,12 @@ Also: on the Scan tab, don't tap the paste box before scanning. With it selected
 The scanner's "BLE" mode (manual 6.3) is a BLE serial port, not a keyboard: nothing types in that mode. A web app could in principle read it with Web Bluetooth (Chrome on Android and Chromebooks, not iPhone), but that is not built.
 
 ## How it works with the app
-1. Pair the scanner with the hub as a **Bluetooth keyboard** (HID mode), or plug it in by USB. It types what it scans.
+1. Plug the scanner's receiver into the hub (or the scanner itself, by cable). The scanner types what it scans, like a keyboard.
 2. On the hub, open the **Scan** tab. The paste box takes the scanner's typing directly: no need to tap into it or press anything.
 3. Scan each phone's QR code. The hub waits for the Enter at the end, reads the code, plays a sound, and is ready for the next one:
    - **Rising two-note chirp:** something new was added.
    - **One short flat beep:** the hub already had everything in that code. That phone has nothing new: did the scout save the match?
-   - **Low double buzz:** the code couldn't be read (cut off or garbled). Scan it again; it stays in the box with the reason under Imports.
+   - **Low double buzz:** the code couldn't be read (cut off or garbled). Scan it again; the reason is under Imports.
    - **No hub sound at all:** the scan never arrived (hub screen locked, or out of range with auto-store off). Scan again.
 4. Phones that have several codes (1 of N) show **Next**; scan each one.
 
