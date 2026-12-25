@@ -31,6 +31,20 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,svg [tabindex]:f
 button.go{background:var(--deep);border-color:var(--deep);color:light-dark(#fff,#0e1411)}
 button.wide{width:100%;min-height:54px;font-size:18px}
 button[disabled]{opacity:.45;cursor:default}
+#evPage{position:fixed;inset:0;z-index:60;overflow:auto;background:var(--bg);padding:10px}
+.evbar{max-width:8.5in;margin:0 auto 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.evsheet{background:#fff;color:#111;max-width:8.5in;margin:0 auto;padding:.45in;border-radius:8px;font-size:14px;line-height:1.4;color-scheme:light}
+.evsheet h1{font-family:Oswald,sans-serif;font-size:30px;margin:0;line-height:1.1}.evsheet h2{font-family:Oswald,sans-serif;font-size:22px;margin:0 0 6px}.evsheet h3{font-size:15px;margin:0 0 2px}
+.evsheet p{margin:4px 0}.evsheet ol{margin:6px 0;padding-left:20px}.evsheet a{color:#0b5d2b}
+.evh{display:flex;gap:16px;align-items:center;border-bottom:3px solid #0f8a3c;padding-bottom:10px;margin-bottom:14px}.evh img{width:64px;height:64px;background:#000;border-radius:50%}
+.evg{display:grid;grid-template-columns:1fr 1fr;gap:22px}.evg section{border:1px solid #cfd8d2;border-radius:10px;padding:14px}
+.evqr{width:min(100%,230px);margin:4px auto 8px}.evqr svg{width:100%;height:auto;display:block}
+.evu{font-weight:700;overflow-wrap:anywhere;text-align:center}.evsm{font-size:12px;color:#444;overflow-wrap:anywhere}
+.evroles{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:16px}.evroles div{background:#eef4f0;border-radius:10px;padding:10px 14px}
+.evfoot{margin-top:14px;font-size:12px;color:#444;border-top:1px solid #cfd8d2;padding-top:8px}
+@media(max-width:640px){.evg,.evroles{grid-template-columns:1fr}.evsheet{padding:16px}}
+@media print{body.evp>*:not(#evPage){display:none!important}body.evp #evPage{position:static;overflow:visible;padding:0;background:#fff}body.evp .evbar{display:none}
+  body.evp .evsheet{margin:0;padding:0;max-width:none;border-radius:0}@page{size:letter;margin:.45in}}
 button.linkb{min-height:0;padding:0;border:0;background:none;color:inherit;text-decoration:underline;font-weight:600}
 textarea[disabled],input[disabled]{opacity:.55}
 input,textarea{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px}
@@ -559,6 +573,12 @@ dl.pre{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0 
 </section>
 </main>
 <input type="file" id="bakFile" accept=".json,application/json" class="hide" aria-label="Backup file">
+<div id="evPage" class="hide" role="dialog" aria-label="Event page for viewers">
+  <div class="evbar"><b>Event page for viewers</b>
+    <button class="go" id="evpPrint">Print or save PDF</button><button id="evpCopy">Copy text for Band</button><button id="evpClose">Close</button>
+    <span class="mute" id="evpMsg" style="flex-basis:100%"></span></div>
+  <div class="evsheet" id="evpSheet"></div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 <script>
@@ -2793,6 +2813,7 @@ $('modeSeg').addEventListener('click', e => { const b = e.target.closest('button
 addEventListener('hashchange', () => {
   const h = location.hash.slice(1);
   if (h === 'lock') { if (!leaving) askLeave(); return; }
+  if (h.startsWith('view=')) { viewerJoin(h.slice(5)); return; }
   document.querySelector('.modal')?.remove();
   if (h === 'hub') { state.mode = 'hub'; subPushed = false; }
   else if (h === 'scout' || h === 'pre') { state.mode = h; state.view = 'home'; subPushed = false; }
@@ -2835,10 +2856,12 @@ $('fsBtn').addEventListener('click', () => {
 });
 addEventListener('pointerup', e => { if (settings.full && !e.target.closest('#fsBtn')) enterFull(); }, true);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake = null; });
+let pendingView = ''; // a viewer link (#view=...) opened the app: connected once cloud sync is set up below
 function start(d) {
   if (d && d.mode) Object.assign(state, d);
   const h = location.hash.slice(1);
-  if (h === 'hub') state.mode = 'hub'; else if (h.startsWith('scout')) state.mode = 'scout'; else if (h.startsWith('pre')) state.mode = 'pre'; else if (settings.mode) state.mode = settings.mode;
+  if (h.startsWith('view=')) { pendingView = h.slice(5); state.mode = 'hub'; state.tab = 'data'; }
+  else if (h === 'hub') state.mode = 'hub'; else if (h.startsWith('scout')) state.mode = 'scout'; else if (h.startsWith('pre')) state.mode = 'pre'; else if (settings.mode) state.mode = settings.mode;
   settings.mode = state.mode; save(K_SET, settings);
   state.view = 'home'; // always open on the main screen
   history.replaceState(null, '', '#' + state.mode);
@@ -3001,12 +3024,12 @@ function renderCloud() {
     ${role}
     <label class="chk"><input type="checkbox" id="clAuto"${cloud.auto ? ' checked' : ''}> Keep in sync by itself (sends changes as they happen, checks for others' every 2 minutes)</label>
     <p class="mute">Matches, pre-scouting, the schedule, the team list, tabletop scouting, the pick list and the scout rotation are shared with every hub on this sheet, so another lead scout's phone can take over. The pick list and rotation go whole: the newest change wins, so edit them on one hub at a time. Photos are not shared: move them with a backup file. Records deleted here are not deleted from the sheet.</p>
-    <div class="row"><button class="go" id="clSync">Sync now</button>${cloud.sheet ? `<a class="btnlink" href="${esc(cloud.sheet)}" target="_blank" rel="noopener">Open the sheet</a>` : ''}<button id="clOff">Disconnect</button></div>`;
+    <div class="row"><button class="go" id="clSync">Sync now</button>${cloud.sheet ? `<a class="btnlink" href="${esc(cloud.sheet)}" target="_blank" rel="noopener">Open the sheet</a>` : ''}<button id="clOff">Disconnect</button><button id="clEvPage">Event page for viewers</button></div>`;
 }
 document.addEventListener('click', async e => {
   const id = e.target.id;
   if (id === 'clConnect') {
-    const url = $('clUrl').value.trim(), pw = $('clPw').value;
+    let url = $('clUrl').value.trim(), pw = $('clPw').value; const vw = viewerParse(url); if (vw) url = vw.u;
     if (!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(url)) { $('clMsg').textContent = 'That doesn\'t look like an Apps Script link. It starts with https://script.google.com/ and ends in /exec.'; return; }
     if (hasSample()) { $('clMsg').textContent = 'This hub has sample data on it. Clear it first with Start a new event (Backup card below), then connect.'; return; }
     cloud = {...cloud, url, pw, sent:{}, lastSync:0}; $('clMsg').textContent = 'Checking…';
@@ -3029,6 +3052,65 @@ document.addEventListener('change', e => { if (e.target.id === 'clAuto') { cloud
 { const before = onSave; onSave = k => { before?.(k); if (k === K_SCHED) stampMeta('sched'); if (k === K_TEAMS) stampMeta('teams'); if (k === K_EVINFO) stampMeta('event');
   if (k === K_PICK) stampMeta('picks'); if (k === K_ROSTER || k === K_SET) stampMeta('roster');
   if ([K_HUB, K_PRE_H, K_SCHED, K_TEAMS, K_EVINFO, K_PICK, K_ROSTER, K_TT].includes(k) || (k === K_SET && cloud.metaAt.roster && cloud.sent['e:roster'] !== hsh(JSON.stringify(META.roster())))) { if (!cloudApplying) cloudSoon(); else renderCloud(); } }; }
+/* ---------- event page for viewers ----------
+   A printable page (or a post for the team's Band) for anyone who should watch the scouting data: the app's join code,
+   and a viewer link (#view=<base64 of {u: sheet link}>) that opens the app in Hub mode with the sheet link filled in.
+   No password is on the page or in the link: the read password is shared separately, and the viewer types it once.
+   (The link alone does nothing without a password.) Scouts type the scout password; lead scouts connect with the hub
+   password and add their own TBA key. */
+const b64u = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
+const viewerLink = () => joinUrl().replace(/#scout$/, '') + '#view=' + b64u(JSON.stringify({u: cloud.url}));
+function viewerParse(text) {
+  const m = /#view=([A-Za-z0-9_-]+)/.exec(String(text || '')); if (!m) return null;
+  try { const o = JSON.parse(unb64u(m[1])); return o && /^https:\/\/script\.google(usercontent)?\.com\//.test(o.u) ? o : null; } catch { return null; }
+}
+function viewerJoin(code) {
+  history.replaceState(null, '', '#hub'); state.mode = 'hub'; settings.mode = 'hub'; save(K_SET, settings); state.tab = 'data'; show();
+  const o = viewerParse('#view=' + code);
+  if (!o) { toast('That viewer link is damaged. Ask for it again.'); return; }
+  if (cloud.url && cloud.role === 'hub') { toast('This hub is connected with the hub password already; the viewer link was not used.'); return; }
+  if (cloud.url === o.u) { toast('Already connected to the team\'s sheet'); return; }
+  if (cloud.url) { toast('This hub is connected to another sheet. Disconnect it first (Data tab), then open the link again.'); return; }
+  cloud.lastUrl = o.u; saveCloud(); renderCloud(); // the sheet link is filled in; the viewer types the read password
+  setTimeout(() => { $('clPw')?.focus(); $('clPw')?.scrollIntoView({block: 'center'}); }, 100);
+  toast('Type the read password, then Connect');
+}
+function evpRender() {
+  const ev = hubEventKey(), i = evInfo && (!ev || evInfo.key === ev) ? evInfo : null, key = i?.key || ev || '';
+  const name = i?.name || (key ? 'Event ' + key : 'Our next event'), place = i ? [i.venue, [i.city, i.state, i.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ') : '';
+  const join = joinUrl(), link = viewerLink();
+  $('evpMsg').textContent = 'Print it (or save as PDF), or copy the text and post it on Band. No passwords are on it: share the read password separately.';
+  $('evpSheet').innerHTML = `<div class="evh"><img src="falcon.png" alt=""><div><h1>${esc(name)}</h1>
+      <p>${[i && evDates(i), place && esc(place), i?.week != null && 'Week ' + (i.week + 1)].filter(Boolean).join(' · ')}</p>
+      <p><b>FRC Team ${esc(settings.ourTeam || '5166')}</b> · Freeland Fabricators scouting app</p></div></div>
+    <div class="evg">
+      <section><h2>1. Get the app</h2><div class="evqr">${qrSvg(join)}</div><p class="evu">${esc(join.replace(/^https:\/\//, '').replace(/#scout$/, ''))}</p>
+        <ol><li>Scan with your phone's camera, or open the link.</li><li>Android: Chrome ⋮ → <b>Install app</b>. iPhone: Safari Share → <b>Add to Home Screen</b>.</li><li>Works with no internet after the first visit.</li></ol></section>
+      <section><h2>2. Watch the team's data</h2><div class="evqr">${qrSvg(link)}</div>
+        <ol><li>Scan it or tap the link: the app opens with the team's Google Sheet filled in.</li><li>Type the <b>read password</b> (ask the lead scout) and tap <b>Connect</b>.</li></ol>
+        <p>The app is then <b>read-only</b>: matches, pre-scouting, rankings, the pick list and the schedule show up as the lead scouts collect them.</p>
+        <p class="evsm"><b>By hand</b> (iPhone home screen app, or no camera): in the app, Hub → Data → Cloud sync. Script link: ${esc(cloud.url)}, then the read password.</p></section>
+    </div>
+    <div class="evroles">
+      <div><h3>Scouting?</h3><p>Ask the lead scout for the <b>scout password</b>. The app asks for it once, the first time you open Scout or Pre-scout.</p></div>
+      <div><h3>Lead scouts and strategy, editing</h3><p>Connect with the <b>hub password</b> instead (from the head scout, never posted). Add your own TBA read key on the Event tab.</p></div>
+    </div>
+    <p class="evfoot">${key ? `Event on The Blue Alliance: thebluealliance.com/event/${esc(key)} · ` : ''}Help sheet: ${esc(APP_URL.replace(/^https:\/\//, ''))}docs/help-sheet.html · Never post the hub or scout password.</p>`;
+  evpText = [`5166 Scout: ${name}${i ? ' (' + evDates(i) + ')' : ''}`, '',
+    `1. Get the app: ${join}`, '   Android: Chrome ⋮ → Install app. iPhone: Safari Share → Add to Home Screen.', '',
+    `2. Watch the team's scouting data (read-only): ${link}`, '   Tap it on your phone, type the read password (ask the lead scout), Connect. iPhone home screen app: Hub → Data → Cloud sync, paste this link as the Script link, then the read password.', '',
+    'Scouting? Ask the lead scout for the scout password.', 'Lead scouts and strategy: connect with the hub password (never posted) and your own TBA key.'].join('\n');
+}
+let evpText = '';
+document.addEventListener('click', e => {
+  const id = e.target.id;
+  if (id === 'clEvPage') { $('evPage').classList.remove('hide'); document.body.classList.add('evp'); evpRender(); }
+  if (id === 'evpClose') { $('evPage').classList.add('hide'); document.body.classList.remove('evp'); }
+  if (id === 'evpPrint') print();
+  if (id === 'evpCopy' && evpText) navigator.clipboard.writeText(evpText).then(() => toast('Copied: paste it into a Band post'), () => toast('Copy was blocked here'));
+});
+
 /* ---------- hub lock ----------
    A hub scans, edits and loads from TBA only when it is connected to the team's sheet with the hub password (the sheet
    says which password it was: cloud.role). Otherwise Hub mode is read-only: it shows what it has and changes nothing.
@@ -3067,7 +3149,8 @@ function applyLock() {
 }, true));
 { let queued = false; new MutationObserver(() => { if (queued) return; queued = true; queueMicrotask(() => { queued = false; applyLock(); }); }).observe($('v-hub'), {childList:true, subtree:true}); }
 applyLock();
-renderBak(); AUTO.init(); PH.init(); renderCloud(); setTimeout(() => tbaTick(false), 5000); if (cloud.url && cloud.auto) cloudSoon();
+renderBak(); AUTO.init(); PH.init(); renderCloud();
+if (pendingView) viewerJoin(pendingView); setTimeout(() => tbaTick(false), 5000); if (cloud.url && cloud.auto) cloudSoon();
 // ask the browser not to clear this app's storage when the device runs low on space
 navigator.storage?.persist?.().catch(() => {});
 // offline support and installing as an app (only where the app runs from its own site)

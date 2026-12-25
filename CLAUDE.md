@@ -92,6 +92,7 @@ All are plain text. Lines are separated by `~` (not line breaks; some scanners m
 - Pre-scouting: `PRE1|<GAME.id>|<scout name>|<k>/<n>` then `team,<timestamp base36>,<pre fields in GAME.pre order>`.
 - With a scout password on the phone (`settings.scoutPw`), the line before the check line is `!<sig>`: the first 8 hex digits of SHA-256 of `<password, trimmed and lowercased>~<the code's lines before it, joined with ~>` (`sign` / `unsign`, `sha256` written out in plain JS). Hubs connected with the hub password refuse codes without the right sig. The password itself never goes in a code.
 - Both phone-to-hub codes end with a check line `#<CRC-32 of the lines before it, joined with ~, in base 36>` (`seal` / `unseal`). A barcode scanner types codes like a keyboard and can drop a character; the hub then refuses the code with the error sound instead of saving a wrong number, and a rescan fixes it. Codes without the check (a phone on an older version) are refused too, with a message to update that phone.
+- Viewer link: `<app URL>#view=<base64url of {"u": sheet link}>`. Opening it puts the app in Hub mode with the sheet link filled in on the Cloud sync card (pasting it as the Script link works too); the viewer types the read password. A hub already connected to a sheet ignores it.
 - Hub to phones: `SCHED1|event|k/n|ALL` then `match,R1,R2,R3,B1,B2,B3`; or `|S<station>` then `match,team` for one station. `TEAMS1|event|k/n` then `team,name,school,city,state,country,rookie year` (TBA details, texts shortened, country blank for USA; a team without details is just `team,name`). Older phones read only the first two fields.
 
 ## Rules for changing the game fields
@@ -104,7 +105,7 @@ All are plain text. Lines are separated by `~` (not line breaks; some scanners m
 ## Constraints (keep these)
 - Works offline at the event after one visit with internet. No server of our own.
 - **Three passwords, set in `sheet-sync.gs`:** read (view only), hub (scan, edit, send; the script refuses `put` without it) and scout (phones, checked by hubs at scanning). Hub mode is read-only (section **hub lock**: `hubLocked`, `RO_SEL`, `applyLock`) unless connected with the hub password; a new hub control that changes data must be added to `RO_SEL`. A read-only hub never sends and takes the sheet's copy of everything.
-- The TBA read key and the Google Sheet link and passwords stay on hubs only. They must never go into phone codes, the Join QR, or the repo.
+- The TBA read key, the hub password and the scout password never go into phone codes, the Join QR, posts or the repo (the scout password reaches codes only as its hash). The sheet link (no password) goes into the viewer link on the event page (section **event page for viewers**: `viewerLink`, `viewerParse`, `viewerJoin`, `evpRender`); the read password is shared separately and typed by each viewer. The repo's `sheet-sync.gs` keeps `change-me`.
 - Phones don't need accounts or sign-in. Scouts may use their own phones.
 - The lead scout scans phones in person on purpose. See `docs/DECISIONS.md`.
 - Keep it one plain HTML file unless there is a strong reason; students with little experience need to be able to read and edit it.
