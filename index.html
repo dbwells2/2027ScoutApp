@@ -1998,9 +1998,14 @@ function renderTT() {
   $('ttLoad').disabled = !k || !ev || !teamsDB.hub?.list?.length;
   if (!$('ttMsg').dataset.busy) $('ttMsg').textContent = (n ? `${n} teams, season ${tt.y}, loaded ${when(tt.at)}. ` : 'Nothing loaded yet. ')
     + (!k ? 'Loading needs a TBA read key on this hub (Event tab); hubs without one get it by cloud sync.' : !ev ? 'Loading needs the event code (Event tab).' : !teamsDB.hub?.list?.length ? 'Load the team list first (Event tab).' : '');
-  const fl = rs.map(r => [r.t, ttFlags(r)]).filter(x => x[1].length);
-  $('ttFlags').innerHTML = fl.length ? `<p style="margin:8px 0 4px"><b>Awards to know about</b> <span class="mute">(a team that already won Impact or EI at a regional can't win it again at another one)</span></p>` +
-    fl.map(([t, f]) => `<div><b>${t}</b> ${f.map(x => `<span class="ttflag">${esc(x)}</span>`).join('')}</div>`).join('') : '';
+  // teams out of the running for Impact (won it this season, or Hall of Fame) or EI (won it this season)
+  const out = rs.map(r => { const y = r.y, won = type => r.aw.filter(a => a[0] === y && a[2] === type).map(a => `Won ${y} (${ttEvName(r, a[1])})`);
+    const hof = r.aw.filter(a => a[2] === AW_IMPACT && /^\d{4}cmp/.test(a[1])).map(a => a[0]).sort();
+    return {t: r.t, imp: [...won(AW_IMPACT), ...(hof.length ? [`Hall of Fame (${hof.join(', ')})`] : [])], ei: won(AW_EI)}; }).filter(o => o.imp.length || o.ei.length).sort((a, b) => a.t - b.t);
+  const cell = xs => xs.length ? xs.map(x => `<span class="ttflag">${esc(x)}</span>`).join(' ') : '<span class="mute">–</span>';
+  $('ttFlags').innerHTML = out.length ? `<p style="margin:8px 0 4px"><b>Out for Impact or EI</b> <span class="mute">(won it this season: can't win it again at another regional. Hall of Fame: can't win Impact again.)</span></p>
+    <div class="scroll" style="margin-bottom:16px"><table><tr><th class="l">Team</th><th class="l">Impact / Hall of Fame</th><th class="l">EI</th></tr>` +
+    out.map(o => `<tr class="click" data-team="${o.t}"><td class="l"><b>${o.t}</b>${hubName(o.t) ? ` <span class="nm">${esc(hubName(o.t))}</span>` : ''}</td><td class="l">${cell(o.imp)}</td><td class="l">${cell(o.ei)}</td></tr>`).join('') + '</table></div>' : '';
   if (!n) { $('ttTable').innerHTML = ''; return; }
   const sk = state.ttSort || 'opr', st = rs.map(ttSum).sort((a, b) => sk === 'team' ? a.team - b.team : sk === 'rank' ? (a.rank ?? 1e9) - (b.rank ?? 1e9)
     : sk === 'pl' ? String(b.pl).localeCompare(String(a.pl)) : (b[sk] ?? -1e9) - (a[sk] ?? -1e9));
@@ -2012,6 +2017,7 @@ function renderTT() {
 }
 $('ttTable').addEventListener('click', e => { const h = e.target.closest('[data-tts]'), row = e.target.closest('[data-team]');
   if (h) { state.ttSort = h.dataset.tts; renderTT(); } else if (row) openTeam(+row.dataset.team); });
+$('ttFlags').addEventListener('click', e => { const row = e.target.closest('[data-team]'); if (row) openTeam(+row.dataset.team); });
 $('ttLoad').addEventListener('click', async () => {
   const k = settings.tbaKey, ev = tbaEvent(), m = $('ttMsg'); if (!k || !ev) return;
   $('ttLoad').disabled = true; m.dataset.busy = '1'; m.textContent = 'Asking TBA…';
