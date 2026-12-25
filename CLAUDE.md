@@ -24,7 +24,7 @@ The 2025 game fields are placeholders until the 2027 game is announced (kickoff 
 | `index.html` | The whole app: HTML, CSS and plain JavaScript in one file. No build step, no framework, no npm. |
 | `sw.js` | Service worker for offline use. |
 | `manifest.webmanifest` | Install info (name "5166 Scout", icons, black theme). |
-| `sheet-sync.gs` | Google Apps Script for optional cloud sync to a Google Sheet (one sheet per event). Pasted into the sheet's script editor, not served. |
+| `sheet-sync.gs` | Google Apps Script for optional cloud sync to a Google Sheet (one sheet per event; tabs Matches, Pre-scouting, Event, Tabletop). Pasted into the sheet's script editor, not served. When it changes, every team sheet needs the new version deployed (README, Cloud sync). |
 | `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` | App icons (falcon head with a green ring). |
 | `falcon.png`, `logo.png` | Falcon head for the top bar; full Freeland Fabricators logo for the Join card. |
 | `brand/logo-original.webp` | The original logo image all branding was cut from. |
@@ -59,7 +59,7 @@ Search for these section markers (`/* ---------- name ---------- */`):
 - **helpers**: `load`/`save` (localStorage JSON; `save` triggers auto-backup and cloud sync), `score(r)`.
 - **compact text format for QR**: `encodeRow`, `decode`, `packCodes` (splits rows across several codes at a size limit).
 - **views**, **scout home**, **pre-scouting**, **robot photos**, **scouting sheet** (built from `GAME`), **QR view**.
-- **HUB**: tabs Join, Event (schedule, team list, send to phones; those codes have their own density choice, `settings.pushSize` via `pushSize()`, apart from the Scout screen's `qrSize`), Scan, Teams (averages, OPR), Preview, Matches, Scouts, Data.
+- **HUB**: tabs Join, Event (schedule, team list, send to phones; those codes have their own density choice, `settings.pushSize` via `pushSize()`, apart from the Scout screen's `qrSize`), Scan, Teams (averages, OPR), Tabletop (section **tabletop**: `ttLoad` pulls from TBA, `renderTT`, team page card `renderTeamTT`), Preview, Matches, Scouts, Data.
 - **scouts**: rotation planner, coverage grid, scout accuracy (ridge regression against official scores).
 - **match preview and compare**.
 - **backup**: save/load backup files, auto-backup (File System Access API, Chrome desktop/Chromebook only), Start a new event.
@@ -78,10 +78,11 @@ Everything lives in the browser's localStorage. Keys:
 - Robot photos: IndexedDB database `scout-photos`, store `p`, keys `hub|<team>.<id>` or `phone|<team>.<id>`, values `{team, id, ts, by, data (JPEG data URL), got?}`. Kept in IndexedDB because localStorage holds only about 5 MB. The `PH` object in the **robot photos** section loads them all into memory at startup so backup files can include them. They travel only in backup files (`photos` array), never in QR codes or cloud sync.
 - `scout.teams.hub.info`: team details from TBA keyed by team number, `{school, city, state, country, rookie, web}` (`tbaTeams` / `tbaFillTeamInfo`). Part of the team list, so backups and cloud sync carry it. Phones get the same details (no website) in `scout.teams.phone.info` from the team list code; the pre-scouting page shows them at the top (`preHeadHtml`).
 - `scout.eventinfo`: the event from TBA `{key, name, short, start, end, venue, city, state, country, week, type, web, at, got}` (`tbaEventInfo`, shown by `renderHubEvent`). Synced through the sheet's Event tab as a third item next to the schedule and team list (`META` in the cloud sync section), and kept in hub backups.
+- `scout.tabletop` (hub only): pre-event tabletop scouting from TBA, `{ev, y, at, teams: {team: {t, at, y, ev:[events this season], ly:[last season], aw:[[year, event key, award type, name]], robot, md:[photo/CAD/video links]}}}`. Event rows are `{k, n, w (TBA week, 0-based), ty, d, r (rank), of, rec:[w,l,t], pl (playoff text), opr, cp:{a,t,e} (OPR parts), aw:[award names]}`. Built by `ttLoad` (section **tabletop**), refreshed daily by `tbaTick`, in hub backups, cleared by Start a new event. Synced one row per team on the sheet's Tabletop tab (`c.t` in `cloudItems`), newest `at` wins. OPR parts come from TBA's COPRs by name pattern (`ttCoprPick`: auto/teleop/endgame points), so they need no change each season. Award types used: 0 Impact, 1 event winner, 9 Engineering Inspiration; Hall of Fame = Impact at an event key starting `<year>cmp`.
 - `scout.schedule.hub.ranks`: from TBA rankings, `{team: [rank, ranking score, wins, losses, ties]}`. Numbers from TBA get the CSS class `tba` (purple tint, `--tba`) everywhere they are shown; keep that when adding columns.
-- `scout.schedule` `{hub, phone}`, `scout.teams` `{hub, phone}`, `scout.picks`, `scout.roster`, `scout.settings`, `scout.cloud` (hub only: sheet link and password; `metaAt` holds when the pick list and rotation last changed, for sync).
+- `scout.schedule` `{hub, phone}`, `scout.teams` `{hub, phone}`, `scout.picks`, `scout.roster`, `scout.settings`, `scout.cloud` (hub only: sheet link and password; `role` is what the sheet said that password is, `'hub'` or `'read'`; `scoutPw` the scout password the sheet gives hub-password hubs; `lastUrl` prefills the link after Disconnect; `metaAt` holds when the pick list and rotation last changed, for sync).
 - Scout and hub sides are separate even on one device. A device that is both copies the hub's schedule and team list to its scout side with **Use this device's hub schedule** (Scout) / **Use this device's hub team list** (Pre-scout), and adds its own unsent scouting to its hub from the Scan tab card **Scouted on this device** (`renderOwn`), as if scanned.
-- Cloud sync shares matches, pre-scouting, schedule, team list, event, pick list (this event's) and scout rotation with our team number (`WRAP` in the cloud sync section; whole items, newest wins), so several lead scouts' hub phones stay alike and any one can take over. Photos don't sync. A hub's first sync after connecting takes the sheet's pick list and rotation without sending its own.
+- Cloud sync shares matches, pre-scouting, tabletop scouting, schedule, team list, event, pick list (this event's) and scout rotation with our team number (`WRAP` in the cloud sync section; whole items, newest wins), so several lead scouts' hub phones stay alike and any one can take over. Photos don't sync. A hub's first sync after connecting takes the sheet's pick list and rotation without sending its own.
 
 Uninstalling the app does not clear this data; the browser keeps it per site. The **Start a new event** button does.
 
@@ -89,6 +90,7 @@ Uninstalling the app does not clear this data; the browser keeps it per site. Th
 All are plain text. Lines are separated by `~` (not line breaks; some scanners mangle Enter). Readers also accept line breaks.
 - Phone to hub: `SCOUT1|<GAME.id>|<scout name>|<k>/<n>` then one row per match: `match,team,color,<fields in GAME order>,<timestamp base36>,<comment>`. A line `@Name` switches the scout credited for the rows after it. Zeros in number fields are left blank (`1,,,28`); the hub reads blank as 0. That keeps codes short for barcode scanners.
 - Pre-scouting: `PRE1|<GAME.id>|<scout name>|<k>/<n>` then `team,<timestamp base36>,<pre fields in GAME.pre order>`.
+- With a scout password on the phone (`settings.scoutPw`), the line before the check line is `!<sig>`: the first 8 hex digits of SHA-256 of `<password, trimmed and lowercased>~<the code's lines before it, joined with ~>` (`sign` / `unsign`, `sha256` written out in plain JS). Hubs connected with the hub password refuse codes without the right sig. The password itself never goes in a code.
 - Both phone-to-hub codes end with a check line `#<CRC-32 of the lines before it, joined with ~, in base 36>` (`seal` / `unseal`). A barcode scanner types codes like a keyboard and can drop a character; the hub then refuses the code with the error sound instead of saving a wrong number, and a rescan fixes it. Codes without the check (a phone on an older version) are refused too, with a message to update that phone.
 - Hub to phones: `SCHED1|event|k/n|ALL` then `match,R1,R2,R3,B1,B2,B3`; or `|S<station>` then `match,team` for one station. `TEAMS1|event|k/n` then `team,name,school,city,state,country,rookie year` (TBA details, texts shortened, country blank for USA; a team without details is just `team,name`). Older phones read only the first two fields.
 
@@ -101,7 +103,8 @@ All are plain text. Lines are separated by `~` (not line breaks; some scanners m
 
 ## Constraints (keep these)
 - Works offline at the event after one visit with internet. No server of our own.
-- The TBA read key and the Google Sheet link and password stay on hubs only. They must never go into phone codes, the Join QR, or the repo.
+- **Three passwords, set in `sheet-sync.gs`:** read (view only), hub (scan, edit, send; the script refuses `put` without it) and scout (phones, checked by hubs at scanning). Hub mode is read-only (section **hub lock**: `hubLocked`, `RO_SEL`, `applyLock`) unless connected with the hub password; a new hub control that changes data must be added to `RO_SEL`. A read-only hub never sends and takes the sheet's copy of everything.
+- The TBA read key and the Google Sheet link and passwords stay on hubs only. They must never go into phone codes, the Join QR, or the repo.
 - Phones don't need accounts or sign-in. Scouts may use their own phones.
 - The lead scout scans phones in person on purpose. See `docs/DECISIONS.md`.
 - Keep it one plain HTML file unless there is a strong reason; students with little experience need to be able to read and edit it.

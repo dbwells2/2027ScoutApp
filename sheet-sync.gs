@@ -1,17 +1,27 @@
 /* Scout FRC: Google Sheet sync
    Paste this whole file into the sheet's Apps Script editor (Extensions > Apps Script), replacing what's there.
-   1. Change the password on the next line. Every hub types the same password.
+   1. Set the three passwords below (all different).
    2. Deploy > New deployment > type "Web app". Execute as: Me. Who has access: Anyone.
    3. Copy the Web app link (it ends in /exec) into the hub: Data tab > Cloud sync.
    After changing this file, deploy again with Deploy > Manage deployments > edit (pencil) > Version: New version,
    so the link stays the same.
 
-   The sheet gets one tab per kind of data: Matches, Pre-scouting and Event (schedule, team list, event details, pick list and scout rotation).
+   The sheet gets one tab per kind of data: Matches, Pre-scouting, Event (schedule, team list, event details, pick list and scout rotation)
+   and Tabletop (each team's season from The Blue Alliance, one row per team).
    Each row is one record; the last two columns (ts, data) are what the app reads back, so leave them alone.
    You can sort or filter a copy, but don't edit or delete rows here: hubs would just put them back.
    One sheet holds one event. For the next event, make a copy of the empty sheet (or clear its tabs). */
 
-const PASSWORD = 'change-me';
+/* Three passwords:
+   READ_PASSWORD   for anyone who only views (strategy, drive team, pit, parents): a hub connected with it gets everything
+                   and can change nothing. Share it widely.
+   HUB_PASSWORD    for lead scouts and strategy leads: a hub connected with it can scan, edit and send changes here.
+                   Uploads without it are refused, whatever app sends them.
+   SCOUT_PASSWORD  every scout types it once on their phone (not case-sensitive). Phones mix it into their codes, and
+                   hubs refuse codes made without it. Hubs connected with the hub password get it from here. */
+const READ_PASSWORD = 'change-me';
+const HUB_PASSWORD = 'change-me';
+const SCOUT_PASSWORD = 'change-me';
 
 function doGet() {
   return out({ok: true, app: 'scout-frc-sync', msg: 'Scouting sync is running. Paste this page\'s address into the hub.'});
@@ -20,18 +30,24 @@ function doGet() {
 function doPost(e) {
   let q;
   try { q = JSON.parse(e.postData.contents); } catch (err) { return out({ok: false, error: 'Bad request'}); }
-  if (PASSWORD === 'change-me') return out({ok: false, error: 'Set the team password at the top of the script, then deploy a new version.'});
-  if (q.pw !== PASSWORD) return out({ok: false, error: 'Wrong team password'});
+  const pws = [READ_PASSWORD, HUB_PASSWORD, SCOUT_PASSWORD].map(p => String(p || '').trim());
+  if (pws.some(p => !p || p === 'change-me')) return out({ok: false, error: 'Set the three passwords at the top of the script, then deploy a new version.'});
+  if (new Set(pws.map(p => p.toLowerCase())).size < 3) return out({ok: false, error: 'The three passwords in the script must all be different.'});
+  const pw = String(q.pw || '').trim(), role = pw === pws[1] ? 'hub' : pw === pws[0] ? 'read' : '';
+  if (!role) return out({ok: false, code: 'pw', error: 'Wrong password'});
   const lock = LockService.getScriptLock();
   lock.waitLock(25000); // one hub at a time, so two uploads never overwrite each other
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet(), ev = getEvent(ss), want = String(q.event || '').toLowerCase();
-    const base = {ok: true, event: ev, sheet: ss.getUrl()};
+    const base = {ok: true, event: ev, sheet: ss.getUrl(), role: role};
+    if (role === 'hub') base.scout = pws[2]; // hubs check scanned codes with it
     if (want && ev && want !== ev) {
       return out({ok: false, error: 'This sheet is for event ' + ev + ', but this hub is on ' + want + '. Use a new sheet for each event.'});
     }
     if (q.op === 'ping') return out(base);
     if (q.op === 'put') {
+      if (role !== 'hub') return out({ok: false, code: 'ro', error: 'This password can only read. Sending changes needs the hub password.'});
+      if (want === 'sample') return out({ok: false, error: 'Sample data is never sent to the sheet. Start a new event on this hub first.'});
       if (want && !ev) { setEvent(ss, want); base.event = want; }
       const saved = {};
       (q.tables || []).forEach(t => { saved[t.name] = put(ss, t); });
@@ -40,7 +56,7 @@ function doPost(e) {
     }
     if (q.op === 'get') {
       const tables = {};
-      ['Matches', 'Pre-scouting', 'Event'].forEach(name => { tables[name] = get(ss, name); });
+      ['Matches', 'Pre-scouting', 'Event', 'Tabletop'].forEach(name => { tables[name] = get(ss, name); }); // an app that doesn't know a tab just ignores it
       base.tables = tables;
       return out(base);
     }

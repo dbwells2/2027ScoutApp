@@ -31,6 +31,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,svg [tabindex]:f
 button.go{background:var(--deep);border-color:var(--deep);color:light-dark(#fff,#0e1411)}
 button.wide{width:100%;min-height:54px;font-size:18px}
 button[disabled]{opacity:.45;cursor:default}
+button.linkb{min-height:0;padding:0;border:0;background:none;color:inherit;text-decoration:underline;font-weight:600}
+textarea[disabled],input[disabled]{opacity:.55}
 input,textarea{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px}
 textarea{min-height:80px;resize:vertical}
 label{font-weight:600}
@@ -47,6 +49,7 @@ label{font-weight:600}
 .seg{display:inline-flex;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
 .bar .seg{border-color:rgba(255,255,255,.25);background:rgba(255,255,255,.08)}
 .seg button{border:0;border-radius:0;background:transparent;color:inherit}
+@media(max-width:640px){#hubTabs{display:flex;flex-wrap:wrap;width:100%}#hubTabs button{flex:1 0 auto;padding-left:10px;padding-right:10px}}
 .seg button[aria-pressed=true]{background:var(--deep);color:light-dark(#fff,#0e1411)}
 .bar .seg button[aria-pressed=true]{background:var(--green);color:#fff}
 .bar.R .seg button[aria-pressed=true],.bar.B .seg button[aria-pressed=true]{background:#000}
@@ -108,7 +111,9 @@ pre,.scroll{overflow-x:auto}
 .figs div{background:var(--bg);border-radius:10px;padding:8px 12px}
 /* numbers that come from TBA's official results get this tint; plain = from our scouting */
 :root{--tba:light-dark(#ece6f7,#241d33);--tbaInk:light-dark(#5b3f99,#c3b0ec)}
-td.tba,th.tba{background:var(--tba)}th.tba{color:var(--tbaInk)}.figs div.tba{background:var(--tba)}
+td.tba,th.tba{background:var(--tba)}
+.ttflag{display:inline-block;background:var(--tba);color:var(--tbaInk);border-radius:6px;padding:1px 7px;margin:2px 4px 2px 0;font-size:13px;font-weight:600}
+.ttpics{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.ttpics img{height:120px;max-width:100%;border-radius:8px;object-fit:cover;background:var(--line)}th.tba{color:var(--tbaInk)}.figs div.tba{background:var(--tba)}
 span.tba{background:var(--tba);color:var(--tbaInk);padding:1px 6px;border-radius:6px}.figs div.tba .mute{color:var(--tbaInk)}
 .srckey{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mute);margin:4px 0 8px}.srckey i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px;border:1px solid var(--line,#ccc)}
 .srckey i.tba{background:var(--tba);border-color:transparent}.srckey i.us{background:var(--bg);border-color:var(--mute)}.figs b{display:block;font:700 34px/1.1 "Barlow Condensed"}
@@ -204,6 +209,7 @@ dl.pre{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0 
       <label class="chk" style="font-size:16px"><input type="checkbox" id="qrAll"> Include matches already sent</label>
       <div class="row"><label for="qrSize" class="mute">Code density</label>
         <div class="seg" id="qrSize"><button data-s="450">Easy scan</button><button data-s="900">Normal</button><button data-s="1600">Dense</button></div></div>
+      <p class="mute" style="margin:10px 0 0">Scout password is set on this phone. <button class="linkb spwChange">Change it</button></p>
     </div>
   </div>
   <div class="card">
@@ -213,6 +219,17 @@ dl.pre{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0 
     <div class="list" id="savedList"></div>
   </div>
   <div class="card bak" data-kind="phone"></div>
+</section>
+
+<!-- scout password (phones, once) -->
+<section id="v-spw" class="hide">
+  <div class="card" style="max-width:560px">
+    <h2>Scout password</h2>
+    <p class="mute" style="margin-top:0">Ask your lead scout for the team's scout password. You type it once on this phone. The hub only takes codes from phones with the right one: with a wrong one, you'll find out at your first scan.</p>
+    <label for="spwIn">Scout password</label>
+    <input id="spwIn" autocomplete="off" autocapitalize="none" spellcheck="false">
+    <button class="go wide" id="spwGo" style="margin-top:12px">Start scouting</button>
+  </div>
 </section>
 
 <!-- PRE-SCOUT: home -->
@@ -236,6 +253,7 @@ dl.pre{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0 
       <p class="mute" style="margin-top:0">One QR code holds many teams. The hub scans it on its Scan tab, the same as match codes.</p>
       <button class="go wide" id="preQrBtn">Show QR code</button>
       <label class="chk" style="font-size:16px"><input type="checkbox" id="preQrAll"> Include teams already sent</label>
+      <p class="mute" style="margin:10px 0 0">Scout password is set on this phone. <button class="linkb spwChange">Change it</button></p>
     </div>
   </div>
   <div class="card">
@@ -300,8 +318,9 @@ dl.pre{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0 
 <!-- HUB -->
 <section id="v-hub" class="hide">
   <div id="hubEvent" class="hide"></div>
+  <div id="roBar" class="card hide" style="padding:10px 14px"></div>
   <div class="row" style="margin-bottom:14px">
-    <div class="seg" id="hubTabs"><button data-t="join">Join</button><button data-t="event">Event</button><button data-t="scan">Scan</button><button data-t="teams">Teams</button><button data-t="plan">Preview</button><button data-t="matches">Matches</button><button data-t="scouts">Scouts</button><button data-t="data">Data</button></div>
+    <div class="seg" id="hubTabs"><button data-t="join">Join</button><button data-t="event">Event</button><button data-t="scan">Scan</button><button data-t="teams">Teams</button><button data-t="table">Tabletop</button><button data-t="plan">Preview</button><button data-t="matches">Matches</button><button data-t="scouts">Scouts</button><button data-t="data">Data</button></div>
     <span class="mute" id="hubCount"></span><button class="tag hide" id="bakNag" style="border:0;min-height:30px"></button><button class="tag hide" id="cloudChip" style="border:0;min-height:30px"></button>
   </div>
 
@@ -422,6 +441,17 @@ dl.pre{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0 
     </div>
   </div>
 
+  <div id="t-table" class="hide">
+    <div class="card">
+      <h2 style="margin:0">Pre-event tabletop scouting</h2>
+      <p class="mute">Each team's season so far, from The Blue Alliance: its other events (rank, record, playoffs, OPR with auto, teleop and endgame parts), awards, last season, and links to robot photos, CAD and videos. Load it once the team list is in (Event tab). A hub with a read key updates it once a day; other hubs get it by cloud sync. Tap a team for its page. Tap a column to sort.</p>
+      <div class="row"><button class="go" id="ttLoad">Load from The Blue Alliance</button><button id="ttCsv">Download CSV</button><button id="ttCsvCopy">Copy CSV</button></div>
+      <p class="mute" id="ttMsg"></p>
+      <div id="ttFlags"></div>
+      <div class="scroll"><table id="ttTable"></table></div>
+    </div>
+  </div>
+
   <div id="t-team" class="hide">
     <div class="card">
       <div class="row" style="justify-content:space-between"><h2 id="teamHead" style="margin:0"></h2><button id="teamBack">&larr; All teams</button></div>
@@ -435,6 +465,7 @@ dl.pre{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0 
       <div id="teamChart"></div>
       <div class="scroll"><table id="teamMatches"></table></div>
     </div>
+    <div class="card hide" id="teamTT"></div>
     <div class="card">
       <h2>Pre-scouting</h2>
       <div id="teamPre"></div>
@@ -676,6 +707,43 @@ const codeLines = text => String(text).trim().replace(/\r\n?/g, '\n').split(/[\n
 const CRC_T = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 const crc36 = s => { let c = -1; for (const b of new TextEncoder().encode(s)) c = CRC_T[(c ^ b) & 255] ^ (c >>> 8); return ((c ^ -1) >>> 0).toString(36); };
 const seal = text => text + SEP + '#' + crc36(codeLines(text).join(SEP));
+/* Scout password: a phone adds a line !<sig> before the check line, where sig is the first 8 hex digits of
+   SHA-256(password~the code's lines). The password itself never goes in a code. A hub connected with the hub
+   password gets the scout password from the sheet and refuses codes without the right sig (unsign), so codes from
+   phones without the password can't get into the data. Not case-sensitive. */
+const sha256 = (() => {
+  const P = [], K = [], H0 = [];
+  for (let n = 2; P.length < 64; n++) if (P.every(p => n % p)) P.push(n);
+  P.forEach((p, i) => { K[i] = (Math.cbrt(p) % 1) * 2 ** 32 | 0; if (i < 8) H0[i] = (Math.sqrt(p) % 1) * 2 ** 32 | 0; });
+  const r = (x, n) => x >>> n | x << (32 - n);
+  return str => {
+    const b = [...new TextEncoder().encode(str)], len = b.length * 8;
+    b.push(128); while (b.length % 64 !== 56) b.push(0);
+    for (let i = 7; i >= 0; i--) b.push(i > 3 ? 0 : len >>> (i * 8) & 255);
+    const H = H0.slice(), W = [];
+    for (let o = 0; o < b.length; o += 64) {
+      for (let i = 0; i < 16; i++) W[i] = b[o + 4 * i] << 24 | b[o + 4 * i + 1] << 16 | b[o + 4 * i + 2] << 8 | b[o + 4 * i + 3];
+      for (let i = 16; i < 64; i++) { const x = W[i - 15], y = W[i - 2]; W[i] = W[i - 16] + (r(x, 7) ^ r(x, 18) ^ x >>> 3) + W[i - 7] + (r(y, 17) ^ r(y, 19) ^ y >>> 10) | 0; }
+      let [a, bb, c, d, e, f, g, h] = H;
+      for (let i = 0; i < 64; i++) {
+        const t1 = h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + (e & f ^ ~e & g) + K[i] + W[i] | 0, t2 = (r(a, 2) ^ r(a, 13) ^ r(a, 22)) + (a & bb ^ a & c ^ bb & c) | 0;
+        h = g; g = f; f = e; e = d + t1 | 0; d = c; c = bb; bb = a; a = t1 + t2 | 0;
+      }
+      [a, bb, c, d, e, f, g, h].forEach((x, i) => H[i] = H[i] + x | 0);
+    }
+    return H.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+  };
+})();
+const spwSig = (pw, body) => sha256(String(pw).trim().toLowerCase() + SEP + body).slice(0, 8);
+let signPw = null; // set while this device adds its own scouting to its own hub
+const sign = text => { const pw = signPw ?? settings.scoutPw; return pw ? text + SEP + '!' + spwSig(pw, codeLines(text).join(SEP)) : text; };
+function unsign(text) {
+  const lines = codeLines(text), m = /^!([0-9a-f]{8})$/.exec(lines[lines.length - 1] || ''), pw = cloud.scoutPw;
+  if (m) lines.pop();
+  if (pw && !m) throw new Error('No scout password on this code. On that phone, enter the scout password (or update the app), then show the code again.');
+  if (pw && spwSig(pw, lines.join(SEP)) !== m[1]) throw new Error('Wrong scout password on that phone. Fix it there (Change it, under Send to hub), then show the code again.');
+  return lines.join(SEP);
+}
 function unseal(text) {
   // 0: no check line, 1: check failed, 2: good
   const tryIt = t => { const lines = codeLines(t), m = /^#([0-9a-z]+)$/.exec(lines[lines.length - 1] || ''); if (!m) return [0]; lines.pop(); return crc36(lines.join(SEP)) === m[1] ? [2, lines.join(SEP)] : [1]; };
@@ -692,7 +760,7 @@ function encodeRow(r) {
 }
 function decode(text) {
   if (/^SCHED1|^TEAMS1/.test(String(text).trim())) throw new Error('That is a schedule code. Scan it on a phone (Get schedule from hub).');
-  const lines = codeLines(unseal(text));
+  const lines = codeLines(unsign(unseal(text)));
   const h = (lines.shift() || '').split('|');
   if (h[0] === 'SCHED1') throw new Error('That is a schedule code. Scan it on a phone (Get schedule from hub).');
   if (h[0] !== 'SCOUT1') throw new Error('Not a scouting code');
@@ -722,7 +790,7 @@ function packCodes(rows, lineOf, head, limit, who) {
   return out.map((c, i) => ({rows: c.map(x => x.r), text: `${head}${who ? '|' + c[0].name : ''}|${i + 1}/${out.length}${SEP}` +
     c.map((x, j) => (x.at && j ? '@' + x.name + SEP : '') + x.line).join(SEP)}));
 }
-const sealAll = parts => parts.map(c => ({...c, text: seal(c.text)}));
+const sealAll = parts => parts.map(c => ({...c, text: seal(sign(c.text))}));
 const chunks = (rows, limit) => sealAll(packCodes(rows, encodeRow, `SCOUT1|${GAME.id}`, limit, r => clean(r.scout || settings.scout) || 'scout'));
 /* Pre-scouting codes (phone -> hub):
    PRE1|R25B|scout name|1/2   then lines: team,minutes36,<pre fields in GAME.pre order>
@@ -732,7 +800,7 @@ const pd = s => String(s ?? '').replace(/%([0-9A-Fa-f]{2})/g, (_, h) => String.f
 const encodePre = r => [r.team, r.ts.toString(36), ...P.map(f => pe(r.v[f.id]))].join(',');
 const preChunks = (rows, limit) => sealAll(packCodes(rows, encodePre, `PRE1|${GAME.id}|${clean(settings.scout) || 'scout'}`, limit));
 function decodePre(text) {
-  const lines = codeLines(unseal(text)), h = (lines.shift() || '').split('|');
+  const lines = codeLines(unsign(unseal(text))), h = (lines.shift() || '').split('|');
   if (h[0] !== 'PRE1') throw new Error('Not a pre-scouting code');
   if (h[1] !== GAME.id) throw new Error('Code is for game ' + h[1] + ', this hub expects ' + GAME.id);
   return {scout: h[2] || '?', part: h[3] || '', rows: lines.map(l => {
@@ -857,10 +925,12 @@ function qrSvg(text) {
 
 /* ---------- views ---------- */
 let state = {mode:'scout', view:'home', edit:null, qrIdx:0, tab:'event', team:null, sort:'avg', push:'ALL', pushIdx:0};
-const VIEWS = ['home','entry','qr','sched','hub','prehome','preentry'];
+const VIEWS = ['home','entry','qr','sched','hub','prehome','preentry','spw'];
 function show() {
+  const locked = state.mode !== 'hub' && !settings.scoutPw; // Scout and Pre-scout wait for the scout password
+  if (locked) state.view = 'home';
   const v = state.mode === 'hub' ? 'hub' : state.view, sub = v === 'entry' || v === 'qr' || v === 'sched', pre = state.mode === 'pre';
-  const sec = pre && (v === 'home' || v === 'entry') ? 'pre' + v : v; // Pre-scout mode has its own home and team page
+  const sec = locked ? 'spw' : pre && (v === 'home' || v === 'entry') ? 'pre' + v : v; // Pre-scout mode has its own home and team page
   if (v !== 'sched') pScan.stop();
   if (v !== 'hub') hScan.stop();
   VIEWS.forEach(x => $('v-' + x).classList.toggle('hide', x !== sec));
@@ -895,6 +965,13 @@ function go(view) {
   }
   show(); scrollTo(0, 0);
 }
+function spwSet() {
+  const v = $('spwIn').value.trim(); if (!v) { $('spwIn').focus(); return; }
+  settings.scoutPw = v; save(K_SET, settings); $('spwIn').value = ''; show(); scrollTo(0, 0);
+}
+$('spwGo').addEventListener('click', spwSet);
+$('spwIn').addEventListener('keydown', e => { if (e.key === 'Enter') spwSet(); });
+document.addEventListener('click', e => { if (!e.target.closest('.spwChange')) return; $('spwIn').value = settings.scoutPw || ''; settings.scoutPw = ''; save(K_SET, settings); show(); scrollTo(0, 0); });
 function setMode(m) { state.mode = m; state.view = 'home'; settings.mode = m; save(K_SET, settings); subPushed = false; if (location.hash !== '#' + m) history.replaceState(null, '', '#' + m); show(); }
 let leaving = false;
 function askLeave() {
@@ -1116,8 +1193,9 @@ function preHeadHtml(t) {
   const yr = +(String(teamsDB.phone?.event || sched.phone?.event || '').match(/^\d{4}/) || [new Date().getFullYear()])[0];
   const seasons = i.rookie ? yr - i.rookie + 1 : 0;
   const ev = teamsDB.phone?.event || sched.phone?.event, rk = (!ev || sched.hub?.event === ev) && sched.hub?.ranks?.[t], rec = rk ? `<span class="tba">Rank ${rk[0]} · ${rk[2]}-${rk[3]}-${rk[4]}</span>` : '';
+  const tr = tt.teams[t], ts = tr && ttSum(tr), tl = tr ? `<span class="tba">${tr.y}: ${ts.n} event${ts.n === 1 ? '' : 's'}${ts.opr != null && ts.opr > -1e9 ? ', best OPR ' + ts.opr : ''}${ts.pl ? ', ' + esc(ts.pl) : ''}</span>` + ttFlags(tr).map(x => ` <span class="ttflag">${esc(x)}</span>`).join('') : '';
   const facts = [i.school && esc(i.school), place && esc(place),
-    i.rookie && (seasons > 1 ? `Rookie year ${i.rookie} (season ${seasons})` : `Rookie team (${i.rookie})`), rec].filter(Boolean);
+    i.rookie && (seasons > 1 ? `Rookie year ${i.rookie} (season ${seasons})` : `Rookie team (${i.rookie})`), rec, tl].filter(Boolean);
   const onList = (teamsDB.phone?.list || teamsDB.hub?.list || []).some(x => x[0] === +t);
   const none = nm || facts.length ? '' : onList ? 'No name or details on the team list yet: they come from TBA on a hub with a read key.'
     : 'Not on this phone’s team list: on the Pre screen, tap <b>Get team list from hub</b>.';
@@ -1303,6 +1381,7 @@ $('qrCopy').addEventListener('click', async () => { try { await navigator.clipbo
 
 /* ---------- HUB ---------- */
 function importText(text, how) {
+  if (hubLocked()) { logLine('<span class="tag">Not added</span> Read-only hub: unlock it with the hub password (Data tab, Cloud sync) to scan.'); scanSound(false); return false; }
   if (/^PRE1\|/.test(text.trim())) return importPre(text.trim(), how);
   let d; try { d = decode(text.trim()); } catch (e) { logLine(`<span class="tag">Not added</span> ${esc(e.message)}`); scanSound(false); return false; }
   let added = 0, updated = 0, older = 0, same = 0;
@@ -1335,9 +1414,9 @@ function renderOwn() {
     .filter(Boolean).join(', ') + ' scouted on this device and not yet sent to a hub.';
 }
 $('ownAdd').addEventListener('click', async () => {
-  const w = ownWaiting(), big = 1e9; soundHold = true;
+  const w = ownWaiting(), big = 1e9; soundHold = true; signPw = cloud.scoutPw || '';
   const ok = [...(w.m.length ? chunks(w.m, big) : []), ...(w.p.length ? preChunks(w.p, big) : [])].map(c => importText(c.text, 'This device')).every(Boolean);
-  soundHold = false;
+  soundHold = false; signPw = null;
   if (ok) { w.m.forEach(r => r.sent = true); w.p.forEach(r => r.sent = true); save(K_PHONE, phone); save(K_PRE_P, preP); }
   const nph = w.ph.length ? await PH.load('hub', w.ph, false, Date.now()) : 0;
   if (nph) logLine(`<span class="tag ok">This device</span> ${nph} robot photo${nph === 1 ? '' : 's'} added`);
@@ -1384,12 +1463,13 @@ function renderHubCount() { renderHubEvent(); const n = Object.keys(hub).length,
 function renderHub() {
   renderHubCount();
   document.querySelectorAll('#hubTabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === (state.tab === 'team' ? 'teams' : state.tab)));
-  ['join','event','scan','teams','team','plan','matches','scouts','data'].forEach(t => $('t-' + t).classList.toggle('hide', t !== state.tab));
+  ['join','event','scan','teams','table','team','plan','matches','scouts','data'].forEach(t => $('t-' + t).classList.toggle('hide', t !== state.tab));
   $('dropWorst').checked = !!settings.dropWorst;
   if (state.tab === 'join') renderJoin();
   if (state.tab === 'event') renderEvent();
   if (state.tab === 'teams') renderTeams();
   if (state.tab === 'team') renderTeam();
+  if (state.tab === 'table') renderTT();
   if (state.tab === 'matches') renderMatches();
   if (state.tab === 'scouts') renderScouts();
   if (state.tab === 'scan') renderMissing();
@@ -1788,7 +1868,7 @@ function renderTbaAuto() {
 $('tbaAutoChk').addEventListener('change', e => { settings.tbaAuto = e.target.checked; save(K_SET, settings); renderTbaAuto(); if (e.target.checked) tbaTick(true); });
 async function tbaTick(now) {
   const k = settings.tbaKey, ev = tbaEvent();
-  if (settings.tbaAuto === false || !k || !ev || tbaAuto.busy || state.mode !== 'hub') return;
+  if (settings.tbaAuto === false || !k || !ev || tbaAuto.busy || state.mode !== 'hub' || hubLocked()) return;
   if (!now && (document.hidden || navigator.onLine === false || Date.now() - tbaAuto.last < TBA_EVERY * 60000)) return;
   tbaAuto.busy = true;
   if (sched.hub && sched.hub.event !== ev) { // a schedule for something else (the sample, a pasted page) is left alone; team details are still fine
@@ -1813,12 +1893,159 @@ async function tbaTick(now) {
     }
     try { if (await tbaEventInfo(k, ev)) tbaAuto.note += (tbaAuto.note ? ', ' : '') + 'event details updated'; } catch {}
     try { if (await tbaFillTeamInfo(k, ev)) tbaAuto.note += (tbaAuto.note ? ', ' : '') + 'team details added'; } catch {}
+    try { if (tt.ev === ev && Date.now() - tt.at > 24 * 3600000 && await ttLoad(k, ev)) tbaAuto.note += (tbaAuto.note ? ', ' : '') + 'tabletop updated'; } catch {}
   } catch (e) { tbaAuto.err = e instanceof TypeError ? 'no internet, or TBA could not be reached.' : e.message; }
   tbaAuto.last = Date.now(); tbaAuto.busy = false; renderTbaAuto();
 }
 setInterval(() => tbaTick(false), 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tbaTick(false); });
 window.addEventListener('online', () => tbaTick(false));
+/* ---------- tabletop (TBA team history) ----------
+   Before the event, each team's season so far from The Blue Alliance: the events it has played this season
+   (rank, record, playoffs, OPR and its auto/teleop/endgame parts) and its upcoming ones, last season's events,
+   its awards (all years: Impact and Engineering Inspiration already won this season matter, since a team can't win
+   them again at another regional), the robot's name and links to photos, CAD and videos.
+   Hub only (it needs the read key); other hubs get it through the sheet's Tabletop tab, one row per team, newest wins.
+   Phones get none of it. TBA has no robot specs (drive, weight, size), so pre-scouting answers are never filled in from it. */
+const K_TT = 'scout.tabletop';
+const ttEmpty = () => ({ev:'', y:0, at:0, teams:{}});
+let tt = load(K_TT, ttEmpty()); tt.teams ||= {};
+const AW_IMPACT = 0, AW_EI = 9, AW_WIN = 1, AW_FINAL = 2;
+const ttNum = x => x == null || isNaN(x) ? null : Math.round(x * 10) / 10;
+async function tbaGet(k, path) {
+  const r = await fetch('https://www.thebluealliance.com/api/v3' + path, {headers:{'X-TBA-Auth-Key':k}});
+  if (r.status === 401) throw new Error('TBA rejected the read key.');
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('TBA answered with error ' + r.status + '.');
+  return r.json();
+}
+async function pool(items, n, fn) { let i = 0; await Promise.all(Array.from({length: Math.min(n, items.length)}, async () => { while (i < items.length) await fn(items[i++]); })); }
+// the parts of OPR that fit any season: whatever TBA calls auto, teleop and endgame points that year
+function ttCoprPick(c) {
+  if (!c || typeof c !== 'object') return null; const ks = Object.keys(c), f = re => c[ks.find(x => re.test(x))] || null;
+  return {a: f(/^auto(total)?points$/i), t: f(/^teleop(total)?points$/i), e: f(/^end_?game\w*points$/i)};
+}
+function ttPlayoff(st) {
+  if (!st) return '';
+  const al = st.alliance, who = al ? `A${al.number} ${al.pick === 0 ? 'captain' : 'pick ' + al.pick}` : '';
+  const p = st.playoff, lv = {f:'Finals', sf:'Semifinals', qf:'Quarterfinals', ef:'Round of 16'}[p?.level] || 'playoffs';
+  const res = !p ? '' : p.status === 'won' ? (p.level === 'f' ? 'Won event' : 'Won ' + lv) : p.status === 'eliminated' ? (p.level === 'f' ? 'Finalist' : 'Out in ' + lv) : 'In playoffs';
+  return res ? res + (who ? ` (${who})` : '') : who ? who : st.qual?.ranking ? 'Not in playoffs' : '';
+}
+async function ttLoad(k, ev, prog) {
+  const teams = (teamsDB.hub?.list || []).map(x => x[0]); if (!teams.length) throw new Error('Load the team list first (Event tab).');
+  const y = +ev.slice(0, 4), raw = {}, evs = {}, today = new Date().toISOString().slice(0, 10); let done = 0;
+  await pool(teams, 3, async t => {
+    const fk = 'frc' + t, g = path => tbaGet(k, path).catch(e => { if (/read key/.test(e.message) || e instanceof TypeError) throw e; return null; }); // no internet: stop, keep what we had
+    const [e1, s1, e0, s0, aw, md, rb] = await Promise.all([g(`/team/${fk}/events/${y}`), g(`/team/${fk}/events/${y}/statuses`),
+      g(`/team/${fk}/events/${y - 1}`), g(`/team/${fk}/events/${y - 1}/statuses`), g(`/team/${fk}/awards`), g(`/team/${fk}/media/${y}`), g(`/team/${fk}/robots`)]);
+    raw[t] = {e1, s1, e0, s0, aw, md, rb}; [...(e1 || []), ...(e0 || [])].forEach(e => { evs[e.key] = e; });
+    prog?.(`Teams: ${++done} of ${teams.length}`);
+  });
+  const keys = Object.values(evs).filter(e => e.event_type < 99 && e.start_date <= today).map(e => e.key), opr = {}, copr = {}; done = 0;
+  await pool(keys, 4, async key => {
+    const cur = +key.slice(0, 4) === y;
+    const [o, c] = await Promise.all([tbaGet(k, `/event/${key}/oprs`).catch(() => null), cur ? tbaGet(k, `/event/${key}/coprs`).catch(() => null) : null]);
+    opr[key] = o; copr[key] = ttCoprPick(c); prog?.(`Events: ${++done} of ${keys.length}`);
+  });
+  const at = Date.now(), out = {};
+  teams.forEach(t => {
+    const R = raw[t]; if (!R || (!R.e1 && !R.aw)) return; // TBA gave nothing for this team: keep what we had
+    const fk = 'frc' + t, awards = (R.aw || []).map(a => [a.year, a.event_key, a.award_type, a.name]).sort((a, b) => b[0] - a[0]);
+    const row = (e, st, cur) => { const q = st?.qual, rk = q?.ranking, o = opr[e.key], c = copr[e.key], r = {k: e.key, n: e.short_name || e.name || e.key, w: e.week ?? null, ty: e.event_type, d: e.start_date || '',
+      r: rk?.rank ?? null, of: q?.num_teams ?? null, rec: rk?.record ? [rk.record.wins, rk.record.losses, rk.record.ties] : null, pl: ttPlayoff(st), opr: ttNum(o?.oprs?.[fk])};
+      if (cur && c) r.cp = {a: ttNum(c.a?.[fk]), t: ttNum(c.t?.[fk]), e: ttNum(c.e?.[fk])};
+      if (cur) r.aw = awards.filter(a => a[1] === e.key).map(a => a[3]);
+      return r; };
+    const evRows = (list, sts, cur) => (list || []).filter(e => e.event_type < 99).sort((a, b) => (a.start_date || '').localeCompare(b.start_date || '')).map(e => row(e, sts?.[e.key], cur));
+    const md = [];
+    (R.md || []).slice().sort((a, b) => !!b.preferred - !!a.preferred).forEach(m => {
+      if (m.type === 'youtube' && m.foreign_key) md.push({k:'vid', v:'https://www.youtube.com/watch?v=' + m.foreign_key});
+      else if (/onshape|grabcad/.test(m.type) && m.view_url) md.push({k:'cad', v:m.view_url, s:m.type});
+      else if (m.direct_url && !/avatar/.test(m.type) && md.filter(x => x.k === 'img').length < 6) md.push({k:'img', u:m.direct_url, v:m.view_url || m.direct_url});
+    });
+    const rob = (R.rb || []).slice().sort((a, b) => b.year - a.year), robot = (rob.find(r => r.year === y) || {}).robot_name || '';
+    out[t] = {t, at, y, ev: evRows(R.e1, R.s1, true), ly: evRows(R.e0, R.s0, false), aw: awards, robot, md};
+  });
+  if (tt.ev !== ev) tt = ttEmpty();
+  tt.ev = ev; tt.y = y; tt.at = at; Object.assign(tt.teams, out); save(K_TT, tt);
+  return Object.keys(out).length;
+}
+// what stands out about a team's awards: Impact or EI already won this season, Hall of Fame (Impact at Championship)
+function ttFlags(r) {
+  if (!r) return []; const f = [], y = r.y;
+  const won = type => r.aw.filter(a => a[0] === y && a[2] === type);
+  won(AW_IMPACT).forEach(a => f.push(`Won Impact ${y} (${ttEvName(r, a[1])})`));
+  won(AW_EI).forEach(a => f.push(`Won EI ${y} (${ttEvName(r, a[1])})`));
+  const hof = r.aw.filter(a => a[2] === AW_IMPACT && /^\d{4}cmp/.test(a[1])).map(a => a[0]);
+  if (hof.length) f.push(`Hall of Fame (${hof.sort().join(', ')})`);
+  return f;
+}
+const ttEvName = (r, key) => (r.ev.find(e => e.k === key) || {}).n || key;
+// one line of numbers per team for the table: this season's events played, best rank, OPR, parts, playoffs, awards
+function ttSum(r) {
+  const played = r.ev.filter(e => e.r != null || e.opr != null), avg = xs => { xs = xs.filter(x => x != null); return xs.length ? ttNum(xs.reduce((a, b) => a + b, 0) / xs.length) : null; };
+  const pl = played.map(e => e.pl), best = pl.find(x => /^Won event/.test(x)) || pl.find(x => /^Finalist/.test(x)) || pl.find(x => /^Out in Semi/.test(x)) || pl.find(x => x && !/^Not/.test(x)) || '';
+  const ly = r.ly.filter(e => e.opr != null);
+  return {team: r.t, n: played.length, up: r.ev.filter(e => e.r == null && e.opr == null && e.k !== tt.ev).length,
+    rank: played.length ? Math.min(...played.map(e => e.r ?? 1e9)) : null, opr: played.length ? Math.max(...played.map(e => e.opr ?? -1e9)) : null,
+    avg: avg(played.map(e => e.opr)), a: avg(played.map(e => e.cp?.a)), t: avg(played.map(e => e.cp?.t)), e: avg(played.map(e => e.cp?.e)),
+    pl: best, aw: r.aw.filter(a => a[0] === r.y).length, ly: ly.length ? Math.max(...ly.map(e => e.opr)) : null};
+}
+const TT_COLS = [['team','Team'],['n','Events'],['rank','Best rank'],['opr','Best OPR'],['avg','Avg OPR'],['a','Auto'],['t','Teleop'],['e','Endgame'],['pl','Best playoff'],['aw','Awards'],['ly','Last season OPR']];
+function renderTT() {
+  const k = settings.tbaKey, ev = tbaEvent(), rs = Object.values(tt.teams), n = rs.length;
+  $('ttLoad').disabled = !k || !ev || !teamsDB.hub?.list?.length;
+  if (!$('ttMsg').dataset.busy) $('ttMsg').textContent = (n ? `${n} teams, season ${tt.y}, loaded ${when(tt.at)}. ` : 'Nothing loaded yet. ')
+    + (!k ? 'Loading needs a TBA read key on this hub (Event tab); hubs without one get it by cloud sync.' : !ev ? 'Loading needs the event code (Event tab).' : !teamsDB.hub?.list?.length ? 'Load the team list first (Event tab).' : '');
+  const fl = rs.map(r => [r.t, ttFlags(r)]).filter(x => x[1].length);
+  $('ttFlags').innerHTML = fl.length ? `<p style="margin:8px 0 4px"><b>Awards to know about</b> <span class="mute">(a team that already won Impact or EI at a regional can't win it again at another one)</span></p>` +
+    fl.map(([t, f]) => `<div><b>${t}</b> ${f.map(x => `<span class="ttflag">${esc(x)}</span>`).join('')}</div>`).join('') : '';
+  if (!n) { $('ttTable').innerHTML = ''; return; }
+  const sk = state.ttSort || 'opr', st = rs.map(ttSum).sort((a, b) => sk === 'team' ? a.team - b.team : sk === 'rank' ? (a.rank ?? 1e9) - (b.rank ?? 1e9)
+    : sk === 'pl' ? String(b.pl).localeCompare(String(a.pl)) : (b[sk] ?? -1e9) - (a[sk] ?? -1e9));
+  const f1 = x => x == null || x === -1e9 ? '<span class="mute">–</span>' : x, rk = x => x == null || x >= 1e9 ? '<span class="mute">–</span>' : x;
+  $('ttTable').innerHTML = `<thead><tr>${TT_COLS.map(([c, l]) => `<th data-tts="${c}" class="${c === 'team' ? 'l' : c === 'pl' ? 'l tba' : 'tba'}" aria-sort="${sk === c ? 'descending' : 'none'}">${l}</th>`).join('')}</tr></thead><tbody>` +
+    st.map(s => `<tr class="click" data-team="${s.team}"><td class="l"><b>${s.team}</b>${hubName(s.team) ? ` <span class="nm">${esc(hubName(s.team))}</span>` : ''}${ttFlags(tt.teams[s.team]).length ? ' <span class="ttflag">award</span>' : ''}</td>
+      <td class="tba">${s.n}${s.up ? ` <span class="mute">+${s.up}</span>` : ''}</td><td class="tba">${rk(s.rank)}</td><td class="tba">${f1(s.opr)}</td><td class="tba">${f1(s.avg)}</td><td class="tba">${f1(s.a)}</td><td class="tba">${f1(s.t)}</td><td class="tba">${f1(s.e)}</td>
+      <td class="l tba">${esc(s.pl) || '<span class="mute">–</span>'}</td><td class="tba">${s.aw || ''}</td><td class="tba">${f1(s.ly)}</td></tr>`).join('') + '</tbody>';
+}
+$('ttTable').addEventListener('click', e => { const h = e.target.closest('[data-tts]'), row = e.target.closest('[data-team]');
+  if (h) { state.ttSort = h.dataset.tts; renderTT(); } else if (row) openTeam(+row.dataset.team); });
+$('ttLoad').addEventListener('click', async () => {
+  const k = settings.tbaKey, ev = tbaEvent(), m = $('ttMsg'); if (!k || !ev) return;
+  $('ttLoad').disabled = true; m.dataset.busy = '1'; m.textContent = 'Asking TBA…';
+  try { const n = await ttLoad(k, ev, x => { m.textContent = 'Loading from TBA. ' + x; }); delete m.dataset.busy; renderTT(); toast(`Tabletop: ${n} teams loaded`); }
+  catch (e) { delete m.dataset.busy; renderTT(); m.textContent = 'Could not load: ' + (e instanceof TypeError ? 'no internet, or TBA could not be reached.' : e.message); }
+  $('ttLoad').disabled = false;
+});
+function ttCsv() {
+  const q = s => /[",\n]/.test(s) ? '"' + String(s).replace(/"/g, '""') + '"' : s, v = x => x == null || x === -1e9 || x >= 1e9 ? '' : x;
+  return ['team,name,events_played,upcoming,best_rank,best_opr,avg_opr,auto,teleop,endgame,best_playoff,awards_this_season,last_season_best_opr,robot,flags',
+    ...Object.values(tt.teams).map(r => { const s = ttSum(r);
+      return [r.t, q(hubName(r.t)), s.n, s.up, v(s.rank), v(s.opr), v(s.avg), v(s.a), v(s.t), v(s.e), q(s.pl), s.aw, v(s.ly), q(r.robot || ''), q(ttFlags(r).join('; '))].join(','); })].join('\n');
+}
+$('ttCsv').addEventListener('click', () => saveText(ttCsv(), 'tabletop-' + (tt.ev || 'event') + '.csv'));
+$('ttCsvCopy').addEventListener('click', () => copyText(ttCsv(), 'Tabletop'));
+// the team page's tabletop card
+function renderTeamTT(t) {
+  const r = tt.teams[t], el = $('teamTT'); el.classList.toggle('hide', !r); if (!r) return;
+  const wk = e => e.w != null ? `Wk ${e.w + 1}` : e.ty === 3 || e.ty === 4 ? 'Champs' : '', f1 = x => x == null ? '' : x;
+  const evTable = (rows, cur) => rows.length ? `<div class="scroll"><table><thead><tr><th class="l">Event</th><th class="tba">Rank</th><th class="tba">W-L-T</th><th class="l tba">Playoffs</th><th class="tba">OPR</th>${cur ? '<th class="tba">Auto</th><th class="tba">Teleop</th><th class="tba">End</th><th class="l tba">Awards</th>' : ''}</tr></thead><tbody>` +
+    rows.map(e => { const up = e.r == null && e.opr == null;
+      return `<tr><td class="l"><b>${esc(e.n)}</b> <span class="mute">${esc(wk(e))}${e.k === tt.ev ? ' · this event' : up ? ' · upcoming' : ''}</span></td><td class="tba">${e.r != null ? e.r + (e.of ? ' of ' + e.of : '') : ''}</td><td class="tba">${e.rec ? e.rec.join('-') : ''}</td>
+        <td class="l tba">${esc(e.pl || '')}</td><td class="tba">${f1(e.opr)}</td>${cur ? `<td class="tba">${f1(e.cp?.a)}</td><td class="tba">${f1(e.cp?.t)}</td><td class="tba">${f1(e.cp?.e)}</td><td class="l tba">${esc((e.aw || []).join(', '))}</td>` : ''}</tr>`; }).join('') + '</tbody></table></div>'
+    : '<p class="mute">No events on TBA.</p>';
+  const cnt = type => r.aw.filter(a => a[2] === type).length, imp = cnt(AW_IMPACT), ei = cnt(AW_EI), win = cnt(AW_WIN);
+  const pics = r.md.filter(m => m.k === 'img'), links = r.md.filter(m => m.k !== 'img');
+  el.innerHTML = `<h2>Tabletop (from TBA)</h2><p class="mute" style="margin-top:0">${r.robot ? `Robot: <b>${esc(r.robot)}</b> · ` : ''}Loaded ${when(r.at)} · <a href="https://www.thebluealliance.com/team/${t}/${r.y}" target="_blank" rel="noopener">TBA ${r.y}</a></p>` +
+    (ttFlags(r).length ? `<p>${ttFlags(r).map(x => `<span class="ttflag">${esc(x)}</span>`).join('')}</p>` : '') +
+    `<h3>Season ${r.y}</h3>${evTable(r.ev, true)}<h3>Last season (${r.y - 1})</h3>${evTable(r.ly.filter(e => e.r != null || e.opr != null), false)}` +
+    `<h3>Awards</h3><p class="mute" style="margin-top:0">All years: ${r.aw.length} award${r.aw.length === 1 ? '' : 's'}${imp ? `, Impact ${imp}` : ''}${ei ? `, Engineering Inspiration ${ei}` : ''}${win ? `, event wins ${win}` : ''}.</p>` +
+    (r.aw.length ? `<details><summary>List all awards</summary><ul>${r.aw.map(a => `<li>${a[0]} ${esc(a[3])} <span class="mute">${esc(a[1])}</span></li>`).join('')}</ul></details>` : '') +
+    (pics.length || links.length ? `<h3>Robot ${r.y} on TBA</h3><p class="mute" style="margin:0">Pictures load from the internet. Tap one to open it.</p><div class="ttpics">${pics.map(m => `<a href="${esc(m.v)}" target="_blank" rel="noopener"><img src="${esc(m.u)}" alt="Team ${t} robot" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></a>`).join('')}</div>` +
+      links.map(m => `<a class="btnlink" href="${esc(m.v)}" target="_blank" rel="noopener">${m.k === 'vid' ? 'Video' : 'CAD (' + esc(m.s) + ')'}</a>`).join(' ') : '');
+}
 /* Reads a schedule from text copied off The Blue Alliance's or FIRST's event page
    (Select all, Copy), or from plain lines: match, R1, R2, R3, B1, B2, B3. */
 function parseSchedule(text) {
@@ -1862,6 +2089,7 @@ $('sampleSched').addEventListener('click', () => {
   loadSample();
 });
 function loadSample() {
+  settings.sample = 1; save(K_SET, settings);
   const rows = []; for (let m = 1; m <= 60; m++) rows.push([m, ...[...DEMO_TEAMS].sort(() => Math.random() - .5).slice(0, 6)]);
   // made-up scores: each team has a hidden strength, plus noise and fouls
   const str = {}; DEMO_TEAMS.forEach(t => str[t] = 8 + Math.random() * 40);
@@ -2007,7 +2235,7 @@ function renderTeam() {
   $('teamTagSeg').innerHTML = TAGS.map(([v, l]) => `<button data-v="${v}" aria-pressed="${(pp.tag || '') === v}">${l}</button>`).join('');
   $('teamPicked').checked = !!pp.picked;
   if (document.activeElement !== $('teamNote')) $('teamNote').value = pp.note || '';
-  renderTeamPre();
+  renderTeamPre(); renderTeamTT(state.team);
   $('teamChart').innerHTML = trendSvg(rs);
   const f1 = x => x == null ? '–' : x.toFixed(1);
   if (!t || !t.n) { $('teamFigs').innerHTML = t ? teamTbaFigs(t).map(([l, v]) => `<div class="tba"><span class="mute">${l}</span><b>${v}</b></div>`).join('') : ''; $('teamMatches').innerHTML = '<tr><td class="l mute">Not scouted in a match yet.</td></tr>'; return; }
@@ -2337,7 +2565,7 @@ $('preCsvDl').addEventListener('click', () => saveText(preCsv(), 'prescout-' + G
 const n2 = x => String(x).padStart(2, '0');
 function backupData(kind) {
   const base = {app:'scout-frc-backup', v:2, kind, game:GAME.id, at:new Date().toISOString()};
-  return kind === 'hub' ? {...base, hub, pre:preHub, picks, sched:sched.hub, teams:teamsDB.hub, ourTeam:settings.ourTeam || '', roster, event:evInfo, photos:PH.all('hub')}
+  return kind === 'hub' ? {...base, hub, pre:preHub, picks, sched:sched.hub, teams:teamsDB.hub, ourTeam:settings.ourTeam || '', roster, event:evInfo, tabletop:tt, photos:PH.all('hub')}
     : {...base, phone, pre:preP, sched:sched.phone, teams:teamsDB.phone, scout:settings.scout || '', station:settings.station ?? null, photos:PH.all('phone')};
 }
 const lastBak = kind => Math.max(settings['bak_' + kind] || 0, AUTO.state(kind) === 'on' ? settings['auto_' + kind] || 0 : 0);
@@ -2422,7 +2650,7 @@ function newEvent(kind) {
   const nph = PH.count(kind), what = `${nm} match record${nm === 1 ? '' : 's'}, ${np} pre-scouted team${np === 1 ? '' : 's'}${nph ? ` and ${nph} photo${nph === 1 ? '' : 's'}` : ''}${ev ? ' from ' + ev : ''}`;
   const clear = () => {
     if (hubK) {
-      hub = {}; preHub = {}; picks = {}; sched.hub = null; teamsDB.hub = null; evInfo = null; save(K_EVINFO, evInfo); roster.shifts = []; settings.eventKey = ''; state.pv = null;
+      hub = {}; preHub = {}; picks = {}; sched.hub = null; teamsDB.hub = null; evInfo = null; save(K_EVINFO, evInfo); tt = ttEmpty(); save(K_TT, tt); roster.shifts = []; settings.eventKey = ''; settings.sample = 0; state.pv = null;
       if (cloud.url) { cloud = {url:'', pw:'', auto:cloud.auto, sent:{}}; saveCloud(); cloudErr = ''; }
       save(K_HUB, hub); save(K_PRE_H, preHub); save(K_PICK, picks); save(K_ROSTER, roster);
       cloud.metaAt = {}; saveCloud(); // the emptied pick list and rotation are not changes to share
@@ -2469,7 +2697,7 @@ $('bakFile').addEventListener('change', async e => {
     if (a !== 'merge' && a !== 'replace') return;
     if (to === 'hub') {
       const got = rescue ? Date.now() : 0; // records rescued from a phone are new to the hub, so not yet in a hub backup
-      if (a === 'replace') { hub = bm; preHub = bp; picks = d.picks || {}; sched.hub = d.sched || null; teamsDB.hub = d.teams || null; if (d.roster) roster = d.roster; evInfo = d.event || null; save(K_EVINFO, evInfo); }
+      if (a === 'replace') { hub = bm; preHub = bp; picks = d.picks || {}; sched.hub = d.sched || null; teamsDB.hub = d.teams || null; if (d.roster) roster = d.roster; evInfo = d.event || null; save(K_EVINFO, evInfo); tt = d.tabletop || ttEmpty(); tt.teams ||= {}; save(K_TT, tt); }
       else {
         Object.entries(bm).forEach(([k, r]) => { if (newer(hub, k, r)) { delete r.sent; r.got = got; hub[k] = r; } });
         Object.entries(bp).forEach(([t, r]) => { if (newer(preHub, t, r)) { delete r.sent; r.got = got; preHub[t] = r; } });
@@ -2478,6 +2706,7 @@ $('bakFile').addEventListener('change', async e => {
           if (!sched.hub && d.sched) sched.hub = d.sched;
           if (!teamsDB.hub && d.teams) teamsDB.hub = d.teams;
           if (!evInfo && d.event) { evInfo = d.event; save(K_EVINFO, evInfo); }
+          if (d.tabletop?.teams) { if (!tt.ev) { tt.ev = d.tabletop.ev; tt.y = d.tabletop.y; } Object.values(d.tabletop.teams).forEach(r => { if (!tt.teams[r.t] || r.at > tt.teams[r.t].at) tt.teams[r.t] = r; }); tt.at = Math.max(tt.at || 0, d.tabletop.at || 0); save(K_TT, tt); }
           if (!settings.ourTeam && d.ourTeam) settings.ourTeam = d.ourTeam;
           if (!roster.shifts.length && d.roster) roster = d.roster;
         }
@@ -2527,6 +2756,7 @@ function fakePre(team, skill) {
   return r;
 }
 $('demoHub').addEventListener('click', () => {
+  settings.sample = 1; save(K_SET, settings);
   // follows the loaded schedule (first 30 matches) when there is one
   const plan = sched.hub ? sched.hub.rows.slice(0, 30) : [...Array(30)].map((_, i) => [i + 1, ...[...DEMO_TEAMS].sort(() => Math.random() - .5).slice(0, 6)]);
   const skill = {}, scouts = ['Ava','Ben','Cole','Dee','Eli','Fay'];
@@ -2655,17 +2885,19 @@ function cloudItems() {
   const m = Object.entries(hub).map(([k, r]) => ({id:'m:' + k, key:k, ts:r.ts, data:recBody(r), r}));
   const p = Object.entries(preHub).map(([t, r]) => ({id:'p:' + t, key:t, ts:r.ts, data:recBody(r), r}));
   const e = Object.keys(META).filter(k => META[k]()).map(k => ({id:'e:' + k, key:k, ts:META[k]().at || 0, data:JSON.stringify(META[k]())}));
-  return {m, p, e};
+  const t = Object.values(tt.teams).map(r => ({id:'t:' + r.t, key:String(r.t), ts:r.at, data:JSON.stringify(r), r}));
+  return {m, p, e, t};
 }
 const isPending = it => cloud.sent[it.id] !== hsh(it.data);
-const cloudPending = () => { const c = cloudItems(); return [...c.m, ...c.p, ...c.e].filter(isPending).length; };
+const cloudPending = () => { const c = cloudItems(); return [...c.m, ...c.p, ...c.e, ...c.t].filter(isPending).length; };
 async function cloudCall(op, extra = {}) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 45000);
   try {
     const r = await fetch(cloud.url, {method:'POST', body:JSON.stringify({op, pw:cloud.pw, event:sched.hub?.event || teamsDB.hub?.event || '', ...extra}), signal:ctl.signal});
     let j; try { j = await r.json(); } catch { throw new Error(r.ok ? 'The link answered, but not as the scouting script. Check that it ends in /exec.' : 'The sheet answered with error ' + r.status); }
-    if (!j.ok) throw Object.assign(new Error(j.error || 'The sheet refused'), {fromSheet:true});
+    if (!j.ok) { if (j.code === 'pw') setRole('', ''); throw Object.assign(new Error(j.error || 'The sheet refused'), {fromSheet:true}); }
     if (j.sheet) cloud.sheet = j.sheet; if (j.event) cloud.event = j.event;
+    setRole(j.role || '', j.scout || ''); // an older script sends no role: this hub then only reads
     return j;
   } catch (e) {
     if (e.fromSheet) throw e;
@@ -2688,16 +2920,18 @@ async function cloudSync(manual) {
       {name:'Event', head:['updated','what'], items:c.e.filter(isPending),
         row: it => { const o = JSON.parse(it.data); return [it.ts ? stamp(it.ts) : '', it.key === 'sched' ? `Schedule for ${o.event}: ${o.rows.length} matches` : it.key === 'event' ? `Event: ${o.name} (${o.key}), ${o.start} to ${o.end}`
           : it.key === 'picks' ? `Pick list for ${o.ev}: ${Object.keys(o.tags || {}).length} teams` : it.key === 'roster' ? `Scout rotation: ${(o.names || []).length} scouts, ${(o.shifts || []).length} shifts${o.ourTeam ? ', our team ' + o.ourTeam : ''}` : `Team list for ${o.event}: ${o.list.length} teams`]; }},
+      {name:'Tabletop', head:['updated','team','name','season','events played','best rank','best OPR','best playoff','awards this season','flags'], items:c.t.filter(isPending),
+        row: it => { const s = ttSum(it.r), v = x => x == null || x === -1e9 || x >= 1e9 ? '' : x; return [stamp(it.ts), it.r.t, hubName(it.r.t), it.r.y, s.n, v(s.rank), v(s.opr), s.pl, s.aw, ttFlags(it.r).join('; ')]; }},
     ];
-    for (const t of tables) for (let i = 0; i < t.items.length; i += 250) {
+    if (cloud.role === 'hub') for (const t of tables) for (let i = 0; i < t.items.length; i += 250) { // only a hub with the hub password sends
       const part = t.items.slice(i, i + 250);
       await cloudCall('put', {tables:[{name:t.name, head:t.head, recs:part.map(it => ({key:it.key, ts:it.ts, row:t.row(it), data:it.data}))}]});
       part.forEach(it => cloud.sent[it.id] = hsh(it.data)); sent += part.length; saveCloud();
     }
     // 2. get what the other hubs sent; where both have a record, the newer wins (a tie goes to the sheet unless changed here)
-    const j = await cloudCall('get'), T = j.tables || {}, b = blankV(F), bp = blankV(P);
+    const j = await cloudCall('get'), T = j.tables || {}, b = blankV(F), bp = blankV(P), ro = cloud.role !== 'hub'; // a read-only hub: the sheet's copy always wins
     let chM = false, chP = false;
-    const take = (mine, id, s) => { const local = mine ? {id, data:recBody(mine)} : null;
+    const take = (mine, id, s) => { if (ro) return !mine || recBody(mine) !== s.data; const local = mine ? {id, data:recBody(mine)} : null;
       return !mine || s.ts > mine.ts || (s.ts === mine.ts && !isPending(local) && recBody(mine) !== s.data); };
     (T.Matches || []).forEach(s => { let r; try { r = JSON.parse(s.data); } catch { return; } const id = 'm:' + s.key;
       if (take(hub[s.key], id, s)) { r.v = {...b, ...r.v}; r.got = 0; hub[s.key] = r; chM = true; got++; }
@@ -2706,7 +2940,7 @@ async function cloudSync(manual) {
       if (take(preHub[s.key], id, s)) { r.v = {...bp, ...r.v}; r.got = 0; preHub[s.key] = r; chP = true; got++; }
       if (hsh(recBody(preHub[s.key])) === hsh(s.data)) cloud.sent[id] = hsh(s.data); });
     (T.Event || []).forEach(s => { let o; try { o = JSON.parse(s.data); } catch { return; } const k = s.key; if (!META[k]) return;
-      if (!META[k]() || (o.at || 0) > (META[k]().at || 0) || (first && WRAP[k])) {
+      if (!META[k]() || (o.at || 0) > (META[k]().at || 0) || (first && WRAP[k]) || (ro && JSON.stringify(META[k]()) !== s.data)) {
         cloudApplying = true;
         if (WRAP[k]) { const st = WRAP[k].put(o); cloud.metaAt[k] = o.at; metaSeen[k] = metaHash(k); for (let i = 0; i < st.length; i += 2) save(st[i], st[i + 1]); }
         else if (k === 'sched') { sched.hub = o; metaSeen.sched = metaHash('sched'); save(K_SCHED, sched); }
@@ -2715,7 +2949,11 @@ async function cloudSync(manual) {
         cloudApplying = false; got++;
       }
       if (JSON.stringify(META[k]()) === s.data) cloud.sent['e:' + k] = hsh(s.data); });
-    cloudApplying = true; if (chM) save(K_HUB, hub); if (chP) save(K_PRE_H, preHub); cloudApplying = false;
+    let chT = false; cloud.ttOld = !('Tabletop' in T);
+    (T.Tabletop || []).forEach(s => { let r; try { r = JSON.parse(s.data); } catch { return; } const id = 't:' + s.key, mine = tt.teams[s.key];
+      if (!mine || r.at > mine.at || (ro && JSON.stringify(mine) !== s.data)) { tt.teams[s.key] = r; if (!tt.ev) { tt.ev = sched.hub?.event || teamsDB.hub?.event || ''; tt.y = r.y; } tt.at = Math.max(tt.at || 0, r.at); chT = true; got++; }
+      if (JSON.stringify(tt.teams[s.key]) === s.data) cloud.sent[id] = hsh(s.data); });
+    cloudApplying = true; if (chM) save(K_HUB, hub); if (chP) save(K_PRE_H, preHub); if (chT) save(K_TT, tt); cloudApplying = false;
     cloud.lastSync = Date.now(); saveCloud();
     if (manual || got) toast(`Sync: sent ${sent}, got ${got}`);
     if (got && state.mode === 'hub' && state.tab !== 'scan') renderHub(); else renderHubCount();
@@ -2729,7 +2967,9 @@ addEventListener('online', () => cloudSoon());
 function cloudChip() {
   const el = $('cloudChip'); if (!el) return;
   if (!cloud.url) { el.classList.add('hide'); return; }
-  const n = cloudPending(); el.classList.remove('hide');
+  el.classList.remove('hide');
+  if (cloud.role !== 'hub') { el.className = 'tag' + (cloudErr ? '' : ' ok'); el.textContent = cloudBusy ? 'Syncing…' : cloudErr ? 'Not synced' : 'Read-only' + (cloud.lastSync ? ' · synced ' + new Date(cloud.lastSync).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) : ''); return; }
+  const n = cloudPending();
   el.className = 'tag' + (cloudErr || n ? '' : ' ok');
   el.textContent = cloudBusy ? 'Syncing…' : cloudErr ? `Not synced${n ? ': ' + n + ' waiting' : ''}` : n ? `${n} waiting to sync` : cloud.lastSync ? 'Synced ' + new Date(cloud.lastSync).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) : 'Sheet connected';
 }
@@ -2739,16 +2979,22 @@ function renderCloud() {
   if (!cloud.url) {
     el.innerHTML = `<h2>Cloud sync (Google Sheet)</h2><p class="mute" style="margin-top:0">Hubs with internet share their data through a Google Sheet your team owns, so a phone collecting in the stands and the hub in the pits see the same thing. One-time setup: see <b>Cloud sync</b> in the app's instructions (README) on GitHub. Use cellular data: Wi-Fi hotspots aren't allowed at events.</p>
       <label for="clUrl">Script link (ends in /exec)</label><input id="clUrl" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec">
-      <label for="clPw" style="margin-top:8px">Team password (set in the script)</label><input id="clPw" type="password" autocomplete="off">
+      <label for="clPw" style="margin-top:8px">Password (set in the script)</label><input id="clPw" type="password" autocomplete="off">
+      <p class="mute" style="margin:4px 0 0">The <b>read password</b> lets this hub show everything and change nothing. The <b>hub password</b> (lead scouts and strategy) also lets it scan, edit and send. Until it connects with the hub password, Hub mode is read-only.</p>
       <div class="row" style="margin-top:10px"><button class="go" id="clConnect">Connect</button></div><p class="mute" id="clMsg" style="margin-bottom:0"></p>`;
+    if (cloud.lastUrl) $('clUrl').value = cloud.lastUrl;
     return;
   }
-  const n = cloudPending();
+  const n = cloud.role === 'hub' ? cloudPending() : 0;
+  const role = cloud.role === 'hub' ? '<p><span class="tag ok">Hub</span> Connected with the hub password: this hub can scan, edit and send. Disconnecting locks it.</p>'
+    : `<p><span class="tag">Read-only</span> ${cloud.role === 'read' ? 'Connected with the read password: this hub shows the team\'s data and changes nothing.' : 'The sheet\'s script is older: paste the new sheet-sync.gs into it, set its three passwords and deploy a new version. Until then this hub only reads.'}</p>
+      <label for="clPw2">Lead scouts: hub password</label><div class="row"><input id="clPw2" type="password" autocomplete="off" style="flex:1;min-width:10em"><button class="go" id="clUnlock">Unlock</button></div><p class="mute" id="clMsg2" style="margin:4px 0 0"></p>`;
   el.innerHTML = `<h2>Cloud sync (Google Sheet)</h2>
     <p style="margin-top:0">${cloudBusy ? '<span class="tag ok">Syncing…</span>' : cloudErr ? `<span class="tag">Not synced</span> ${esc(cloudErr)}` : cloud.lastSync ? `<span class="tag ok">Synced</span> ${when(cloud.lastSync)}` : '<span class="tag ok">Connected</span>'}
-    ${n ? `<br><b>${n}</b> record${n === 1 ? '' : 's'} waiting to send.` : ''}${cloud.event ? `<br>Sheet's event: <b>${esc(cloud.event)}</b>` : ''}</p>
+    ${n ? `<br><b>${n}</b> record${n === 1 ? '' : 's'} waiting to send.` : ''}${cloud.event ? `<br>Sheet's event: <b>${esc(cloud.event)}</b>` : ''}${cloud.ttOld && Object.keys(tt.teams).length ? '<br><span class="tag">Tabletop not shared</span> The sheet\'s script is older: paste the new sheet-sync.gs into it and deploy a new version, so other hubs get the tabletop data.' : ''}</p>
+    ${role}
     <label class="chk"><input type="checkbox" id="clAuto"${cloud.auto ? ' checked' : ''}> Keep in sync by itself (sends changes as they happen, checks for others' every 2 minutes)</label>
-    <p class="mute">Matches, pre-scouting, the schedule, the team list, the pick list and the scout rotation are shared with every hub on this sheet, so another lead scout's phone can take over. The pick list and rotation go whole: the newest change wins, so edit them on one hub at a time. Photos are not shared: move them with a backup file. Records deleted here are not deleted from the sheet.</p>
+    <p class="mute">Matches, pre-scouting, the schedule, the team list, tabletop scouting, the pick list and the scout rotation are shared with every hub on this sheet, so another lead scout's phone can take over. The pick list and rotation go whole: the newest change wins, so edit them on one hub at a time. Photos are not shared: move them with a backup file. Records deleted here are not deleted from the sheet.</p>
     <div class="row"><button class="go" id="clSync">Sync now</button>${cloud.sheet ? `<a class="btnlink" href="${esc(cloud.sheet)}" target="_blank" rel="noopener">Open the sheet</a>` : ''}<button id="clOff">Disconnect</button></div>`;
 }
 document.addEventListener('click', async e => {
@@ -2756,19 +3002,65 @@ document.addEventListener('click', async e => {
   if (id === 'clConnect') {
     const url = $('clUrl').value.trim(), pw = $('clPw').value;
     if (!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(url)) { $('clMsg').textContent = 'That doesn\'t look like an Apps Script link. It starts with https://script.google.com/ and ends in /exec.'; return; }
+    if (hasSample()) { $('clMsg').textContent = 'This hub has sample data on it. Clear it first with Start a new event (Backup card below), then connect.'; return; }
     cloud = {...cloud, url, pw, sent:{}, lastSync:0}; $('clMsg').textContent = 'Checking…';
     try { await cloudCall('ping'); saveCloud(); renderCloud(); cloudSync(true); }
-    catch (err) { cloud.url = ''; $('clMsg').textContent = err.message; }
+    catch (err) { cloud.url = ''; cloud.role = ''; $('clMsg').textContent = err.message; }
   }
+  if (id === 'clUnlock') {
+    const pw = $('clPw2').value, old = cloud.pw, oldRole = cloud.role; if (!pw) return;
+    cloud.pw = pw; $('clMsg2').textContent = 'Checking…';
+    try { await cloudCall('ping'); if (cloud.role !== 'hub') throw new Error('That is not the hub password.'); saveCloud(); renderCloud(); cloudSync(true); }
+    catch (err) { cloud.pw = old; setRole(oldRole, ''); saveCloud(); renderCloud(); $('clMsg2').textContent = err.message === 'Wrong password' ? 'That is not the hub password.' : err.message; }
+  }
+  if (id === 'roUnlock') { state.tab = 'data'; renderHub(); setTimeout(() => ($('clPw2') || $('clPw'))?.focus(), 50); }
   if (id === 'clSync') cloudSync(true);
-  if (id === 'clOff') ask('Disconnect this hub from the sheet? Its data stays here and in the sheet.', 'Disconnect', () => { cloud = {url:'', pw:'', auto:cloud.auto, sent:{}, metaAt:cloud.metaAt}; saveCloud(); cloudErr = ''; renderCloud(); });
+  if (id === 'clOff') ask('Disconnect this hub from the sheet? Its data stays here and in the sheet, and the hub becomes read-only until it connects again with the hub password.', 'Disconnect', () => { cloud = {url:'', pw:'', auto:cloud.auto, sent:{}, metaAt:cloud.metaAt, lastUrl:cloud.url}; saveCloud(); cloudErr = ''; applyLock(); renderCloud(); });
   if (id === 'cloudChip') { state.tab = 'data'; renderHub(); }
 });
 document.addEventListener('change', e => { if (e.target.id === 'clAuto') { cloud.auto = e.target.checked; saveCloud(); if (cloud.auto) cloudSoon(); } });
 // every save: restamp a changed schedule or team list, and send changes to the sheet soon
 { const before = onSave; onSave = k => { before?.(k); if (k === K_SCHED) stampMeta('sched'); if (k === K_TEAMS) stampMeta('teams'); if (k === K_EVINFO) stampMeta('event');
   if (k === K_PICK) stampMeta('picks'); if (k === K_ROSTER || k === K_SET) stampMeta('roster');
-  if ([K_HUB, K_PRE_H, K_SCHED, K_TEAMS, K_EVINFO, K_PICK, K_ROSTER].includes(k) || (k === K_SET && cloud.metaAt.roster && cloud.sent['e:roster'] !== hsh(JSON.stringify(META.roster())))) { if (!cloudApplying) cloudSoon(); else renderCloud(); } }; }
+  if ([K_HUB, K_PRE_H, K_SCHED, K_TEAMS, K_EVINFO, K_PICK, K_ROSTER, K_TT].includes(k) || (k === K_SET && cloud.metaAt.roster && cloud.sent['e:roster'] !== hsh(JSON.stringify(META.roster())))) { if (!cloudApplying) cloudSoon(); else renderCloud(); } }; }
+/* ---------- hub lock ----------
+   A hub scans, edits and loads from TBA only when it is connected to the team's sheet with the hub password (the sheet
+   says which password it was: cloud.role). Otherwise Hub mode is read-only: it shows what it has and changes nothing.
+   With no sheet at all, the sample data buttons still work, so anyone can look around; a hub with sample data on it
+   can't connect to a sheet until Start a new event clears it. The sheet script refuses uploads without the hub password,
+   so this lock is for honest mistakes; the script is what keeps others out. */
+function setRole(role, scout) {
+  const was = hubLocked();
+  cloud.role = role; cloud.scoutPw = role === 'hub' ? scout : '';
+  if (role === 'hub' && scout && settings.scoutPw !== scout) { settings.scoutPw = scout; save(K_SET, settings); } // this device's own Scout side
+  if (was !== hubLocked()) { saveCloud(); applyLock(); if (state.mode === 'hub') renderHub(); }
+}
+const hubLocked = () => !(cloud.url && cloud.role === 'hub');
+const hasSample = () => sched.hub?.src === 'made-up sample data' || (!!settings.sample && Object.keys(hub).length > 0);
+const RO_SEL = ['#eventKey','#tbaKey','#tbaBtn','#sampleSched','#tbaAutoChk','#schedPaste','#schedPasteBtn','#tlTba','#tlPaste','#tlPasteBtn','#tlAdd','#tlAddBtn','#tlClear','#tlChips button',
+  '#mSave','#mDel','#camBtn','#photoBtn','#photo','#pasteBox','#pasteBtn','#ownAdd','#clearPicked','#clearTags','#ttLoad','#teamInfoGet','#teamTagSeg button','#teamPicked','#teamNote',
+  '#teamPhotos button','#teamPhotos input','#hubPreForm input','#hubPreForm textarea','#hubPreForm select','#hubPreForm button','#rosterNames','#shiftLen','#rotMake',
+  '#rotTable select','#rotTable input','#rotTable button','#fnGo','#demoHub','#clearHub','#clearPre','.bak[data-kind="hub"] [data-bak="load"]'].join(',');
+const RO_FREE = '#demoHub,#sampleSched,#clearHub,#clearPre'; // allowed with no sheet at all
+const roBlocked = el => hubLocked() && !(!cloud.url && el.matches(RO_FREE));
+function applyLock() {
+  document.querySelectorAll(RO_SEL).forEach(el => {
+    if (roBlocked(el)) { if (!el.disabled) { el.disabled = true; el.dataset.rolock = '1'; } }
+    else if (el.dataset.rolock) { el.disabled = false; delete el.dataset.rolock; }
+  });
+  const bar = $('roBar'), html = !hubLocked() ? '' : `<span class="tag">Read-only hub</span> ${!cloud.url ? 'Not connected to the team\'s sheet, so nothing here can be changed (the sample event on the Data tab still works, to look around).'
+    : cloud.role === 'read' ? 'Connected with the read password: you can look, not change.' : 'The sheet\'s script needs updating before this hub can edit.'} Lead scouts: <button class="linkb" id="roUnlock">unlock with the hub password</button>.`;
+  if (bar.dataset.h !== html) { bar.dataset.h = html; bar.innerHTML = html; }
+  bar.classList.toggle('hide', !html);
+}
+['click', 'change', 'input', 'paste', 'drop'].forEach(type => document.addEventListener(type, e => {
+  if (state.mode !== 'hub' || !hubLocked()) return;
+  const el = e.target.closest?.(RO_SEL); if (!el || !roBlocked(el)) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (type === 'click') toast('Read-only hub. Unlock it with the hub password (Data tab, Cloud sync).');
+}, true));
+{ let queued = false; new MutationObserver(() => { if (queued) return; queued = true; queueMicrotask(() => { queued = false; applyLock(); }); }).observe($('v-hub'), {childList:true, subtree:true}); }
+applyLock();
 renderBak(); AUTO.init(); PH.init(); renderCloud(); setTimeout(() => tbaTick(false), 5000); if (cloud.url && cloud.auto) cloudSoon();
 // ask the browser not to clear this app's storage when the device runs low on space
 navigator.storage?.persist?.().catch(() => {});
