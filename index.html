@@ -2860,7 +2860,7 @@ let pendingView = ''; // a viewer link (#view=...) opened the app: connected onc
 function start(d) {
   if (d && d.mode) Object.assign(state, d);
   const h = location.hash.slice(1);
-  if (h.startsWith('view=')) { pendingView = h.slice(5); state.mode = 'hub'; state.tab = 'data'; }
+  if (h.startsWith('view=')) { pendingView = h.slice(5); state.mode = 'hub'; } // viewerJoin opens the Data tab later: cloud sync isn't set up yet here
   else if (h === 'hub') state.mode = 'hub'; else if (h.startsWith('scout')) state.mode = 'scout'; else if (h.startsWith('pre')) state.mode = 'pre'; else if (settings.mode) state.mode = settings.mode;
   settings.mode = state.mode; save(K_SET, settings);
   state.view = 'home'; // always open on the main screen
