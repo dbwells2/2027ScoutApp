@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>5166 Scout: beta tester setup guide (slides)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400..700&family=Public+Sans:wght@400;600;700&display=swap">
+<style>
+:root {
+  --dark: #0F1A14;
+  --light: #F5F7F2;
+  --paper: #FCFDFB;
+  --ink: #13201A;
+  --soft: #44524A;
+  --line: #A3AEA7;
+  --green: #007234;
+  --greenTint: #E2F0E6;
+  --greenOnDark: #6CCF92;
+  --purple: #5B3E99;
+  --purpleTint: #ECE6F6;
+  --orange: #A35200;
+  --orangeTint: #FBEBDC;
+  --darkSoft: #B9C7BF;
+  --darkInk: #F2F5F1;
+}
+body { font-family: 'Public Sans', Arial, sans-serif; }
+section { padding: 128px; background: var(--light); color: var(--ink); box-sizing: border-box; display: flex; flex-direction: column; }
+section.dark { background: var(--dark); color: var(--darkInk); }
+section.foot { padding: 128px 128px 160px; }
+
+.eyebrow { font-size: 24px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--green); margin: 0 0 12px; }
+section.dark .eyebrow { color: var(--greenOnDark); }
+.title { font-family: 'Oswald', Arial, sans-serif; font-size: 64px; font-weight: 600; line-height: 1.1; margin: 0; color: var(--ink); }
+section.dark .title { color: var(--darkInk); }
+.lede { font-size: 32px; line-height: 1.35; color: var(--soft); margin: 20px 0 0; max-width: 1500px; }
+section.dark .lede { color: var(--darkSoft); }
+.small { font-size: 24px; line-height: 1.4; color: var(--soft); margin: 0; }
+section.dark .small { color: var(--darkSoft); }
+
+/* cards */
+.row { display: flex; gap: 32px; margin-top: 48px; }
+.card { flex: 1; background: var(--paper); border: 2px solid #D5DDD8; border-radius: 20px; padding: 32px; box-sizing: border-box; }
+section.dark .card { background: #18261E; border-color: #2C4035; }
+.card h3 { font-family: 'Oswald', Arial, sans-serif; font-size: 40px; font-weight: 600; line-height: 1.15; margin: 0 0 12px; color: var(--ink); }
+section.dark .card h3 { color: var(--darkInk); }
+.card .txt { font-size: 28px; line-height: 1.4; color: var(--soft); margin: 0; }
+section.dark .card .txt { color: var(--darkSoft); }
+.card .num { font-family: 'Oswald', Arial, sans-serif; font-size: 32px; font-weight: 700; color: var(--green); margin: 0 0 8px; }
+section.dark .card .num { color: var(--greenOnDark); }
+
+/* steps list */
+.steps { margin: 32px 0 0; padding-left: 48px; font-size: 30px; line-height: 1.4; color: var(--soft); }
+.steps li { margin-bottom: 16px; }
+.steps b { color: var(--ink); }
+
+/* diagram nodes (pinned) */
+.node { position: absolute; box-sizing: border-box; border-radius: 18px; padding: 18px 22px; background: var(--paper); border: 3px solid var(--line); }
+.node .nt { font-family: 'Oswald', Arial, sans-serif; font-size: 32px; font-weight: 600; line-height: 1.15; margin: 0 0 6px; color: var(--ink); }
+.node .ns { font-size: 24px; line-height: 1.3; margin: 0; color: var(--soft); }
+.node.hub { border-color: var(--green); background: var(--greenTint); }
+.node.tba { border-color: var(--purple); background: var(--purpleTint); }
+.node.sheet { border-color: var(--orange); background: var(--orangeTint); }
+.lbl { position: absolute; margin: 0; font-size: 24px; line-height: 1.25; font-weight: 600; color: var(--soft); white-space: nowrap; }
+
+/* flow diagrams (in flow) */
+.flow { display: flex; align-items: center; margin-top: 56px; }
+.fnode { box-sizing: border-box; border-radius: 18px; padding: 24px 26px; background: var(--paper); border: 3px solid var(--line); }
+.fnode .nt { font-family: 'Oswald', Arial, sans-serif; font-size: 34px; font-weight: 600; line-height: 1.15; margin: 0 0 8px; color: var(--ink); }
+.fnode .ns { font-size: 26px; line-height: 1.35; margin: 0; color: var(--soft); }
+.fnode.hub { border-color: var(--green); background: var(--greenTint); }
+.fnode.tba { border-color: var(--purple); background: var(--purpleTint); }
+.fnode.sheet { border-color: var(--orange); background: var(--orangeTint); }
+.link { display: flex; flex-direction: column; align-items: center; padding: 0 14px; }
+.link .lt { font-size: 24px; font-weight: 700; color: var(--green); margin: 0 0 10px; white-space: nowrap; }
+.link .lb { font-size: 24px; color: var(--soft); margin: 10px 0 0; white-space: nowrap; }
+.link.net .lt { color: var(--purple); }
+x-connector.qr { color: #007234; border-width: 4px; }
+x-connector.net { color: #5B3E99; border-width: 4px; border-style: dashed; }
+x-connector.sync { color: #A35200; border-width: 4px; border-style: dashed; }
+x-connector.bt { color: #13201A; border-width: 4px; border-style: dotted; }
+
+.note { margin-top: 40px; font-size: 28px; line-height: 1.4; color: var(--soft); border-left: 6px solid var(--green); padding: 4px 0 4px 24px; }
+.note b { color: var(--ink); }
+.footer { position: absolute; left: 128px; bottom: 64px; width: 1664px; margin: 0; font-size: 24px; color: var(--soft); }
+section.dark .footer { color: var(--darkSoft); }
+
+/* tables */
+.tbl { margin-top: 40px; font-size: 28px; color: var(--soft); width: 100%; }
+.tbl th { background: var(--ink); color: var(--darkInk); font-weight: 600; text-align: left; }
+.tbl td.k { font-weight: 700; color: var(--ink); }
+
+/* arrival motion */
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.row .card, .flow > div { animation: rise 500ms ease-out both; }
+.row .card:nth-child(2), .flow > div:nth-child(2) { animation-delay: 120ms; }
+.row .card:nth-child(3), .flow > div:nth-child(3) { animation-delay: 240ms; }
+.row .card:nth-child(4), .flow > div:nth-child(4) { animation-delay: 360ms; }
+.flow > div:nth-child(5) { animation-delay: 480ms; }
+.flow > div:nth-child(6) { animation-delay: 600ms; }
+.flow > div:nth-child(7) { animation-delay: 720ms; }
+
+html,body{margin:0;background:#0B120E}
+.note{max-width:1100px;margin:0 auto;padding:16px 20px;color:#F2F5F1;font:15px/1.45 'Public Sans',Arial,sans-serif}
+.note b{color:#6CCF92}
+.frame{width:min(100vw,1200px);aspect-ratio:16/9;margin:0 auto 16px;overflow:hidden;position:relative}
+.slide{width:1920px;height:1080px;transform-origin:0 0;position:absolute;left:0;top:0}
+.notes{max-width:1200px;margin:-8px auto 28px;padding:0 20px;box-sizing:border-box;color:#B9C7BF;font:15px/1.45 'Public Sans',Arial,sans-serif}.notes b{color:#F2F5F1}
+.slide>section{width:1920px;height:1080px;position:relative}
+@media print{@page{size:landscape;margin:0} .note,.notes{display:none} .frame{width:100vw;margin:0;break-after:page}}
+</style></head><body>
+<div class="note"><b>Beta tester setup slides</b>, with speaker notes under each slide. Copied from the team's slide deck (made in Claude) on December 24, 2026, so it isn't lost with one person's account. Where these slides and the docs differ, <b>the docs are current</b> (README, docs/SCANNER.md, docs/DECISIONS.md).</div>
+<div class="frame"><div class="slide"><section id="cover" class="dark" style="justify-content:center">
+<img src="../falcon.png" alt="Freeland Fabricators falcon head logo" style="position:absolute;left:1392px;top:300px;width:400px;height:400px;object-fit:contain">
+<p class="eyebrow">FRC Team 5166 · Freeland Fabricators</p>
+<h1 style="font-family:'Oswald',Arial,sans-serif;font-size:120px;font-weight:700;line-height:1.05;margin:0;color:var(--darkInk);width:1200px">5166 Scout: how it works</h1>
+<p class="lede" style="width:1150px;margin-top:32px">A guide for beta testers: the devices, where the data goes at each step of an event, and how to set it all up.</p>
+<p class="small" style="margin-top:56px">Open the app: dbwells2.github.io/2027ScoutApp · Updated December 24, 2026</p>
+
+</section>
+</div></div><div class="notes"><b>Notes:</b> This deck walks through the whole app in event order. Use it to set up the beta test: every device, the Google Sheet, and the scanner. The diagrams show which device sends data to which, and how (QR code, the scanner and its USB receiver, or internet).</div><div class="frame"><div class="slide"><section id="cast">
+<p class="eyebrow">The devices</p>
+<h2 class="title">Scout phones, one scanner, the hubs, and the cloud</h2>
+<!-- TBA 128,340,440,150  Sheet 1005,340,440,150  Phones 128,640,400,210  Lead 664,640,480,210 (cx 904)  Pit 1300,640,492,210 (cx 1546) -->
+<div class="node tba" style="left:128px;top:340px;width:440px;height:150px"><p class="nt">The Blue Alliance</p><p class="ns">Official schedule, scores, rankings and team info</p></div>
+<div class="node sheet" style="left:1005px;top:340px;width:440px;height:150px"><p class="nt">Google Sheet</p><p class="ns">One per event, owned by the team</p></div>
+<div class="node" style="left:128px;top:640px;width:400px;height:210px"><p class="nt">Scout phones × 6</p><p class="ns">Red 1–3 and Blue 1–3. Mostly students’ own phones. No internet needed.</p></div>
+<div class="node hub" style="left:664px;top:640px;width:480px;height:210px"><p class="nt">Lead scouts’ hub phones</p><p class="ns">Android with cell data. TBA key and sheet link. The scanner’s USB receiver plugs in.</p></div>
+<div class="node hub" style="left:1300px;top:640px;width:492px;height:210px"><p class="nt">Client hubs</p><p class="ns">Strategy, drive team, pit. Any phone, tablet or Chromebook. No TBA key.</p></div>
+<x-connector class="qr" x1="528" y1="745" x2="664" y2="745"></x-connector>
+<x-connector class="net" x1="568" y1="415" x2="780" y2="640" route="hv"></x-connector>
+<x-connector class="sync" x1="1225" y1="555" x2="1225" y2="490"></x-connector>
+<x-connector class="sync" x1="904" y1="555" x2="1546" y2="555" head="none"></x-connector>
+<x-connector class="sync" x1="904" y1="555" x2="904" y2="640"></x-connector>
+<x-connector class="sync" x1="1546" y1="555" x2="1546" y2="640"></x-connector>
+<p class="lbl" style="left:538px;top:698px;width:115px">QR codes</p>
+<p class="lbl" style="left:538px;top:762px;width:115px">scanned</p>
+<p class="lbl" style="left:348px;top:512px;width:420px;text-align:right">schedule, official scores,<br>rankings, team info</p>
+<p class="lbl" style="left:1240px;top:497px;width:280px">sync over internet</p>
+<p class="small" style="position:absolute;left:128px;top:890px;width:1664px">Solid green line: QR code, no internet needed. Dashed lines: internet (purple from TBA, orange through the Google Sheet).</p>
+
+</section>
+</div></div><div class="notes"><b>Notes:</b> The scout phones never need internet. They only show QR codes. The lead scouts' hub phones use cell data: they read The Blue Alliance with their own TBA keys and sync with the team's Google Sheet, so any lead scout can take over. Client hubs for strategy, the drive team and the pit connect to the same sheet without a key and get everything, pick list included.</div><div class="frame"><div class="slide"><section id="rules">
+<p class="eyebrow">Design choices</p>
+<h2 class="title">Four rules shape everything else</h2>
+<p class="lede">If you wonder why the app does something a certain way, it is almost always one of these.</p>
+<div class="row" style="flex:1;align-items:stretch">
+<div class="card"><p class="num">1</p><h3>Works offline</h3><p class="txt">Open it once with internet and it runs with none. Venue Wi-Fi and signal can’t stop scouting.</p></div>
+<div class="card"><p class="num">2</p><h3>No accounts</h3><p class="txt">Any phone, Android or iPhone, team-owned or a student’s own. Nobody signs in.</p></div>
+<div class="card"><p class="num">3</p><h3>QR codes carry the data</h3><p class="txt">Phones show codes; hubs scan them. Many matches fit in one code.</p></div>
+<div class="card"><p class="num">4</p><h3>Scanned in person</h3><p class="txt">The lead scout scans every phone. It proves the scout was there and checks each code on the spot.</p></div>
+</div>
+
+</section>
+</div></div><div class="notes"><b>Notes:</b> Rule 4 is on purpose. Students with their own phones could upload over the internet, but scanning in person ties each scout to the scouting area and catches bad codes right away. The whole app is one plain HTML file on GitHub Pages, so students can read and change it. There is no server of our own.</div><div class="frame"><div class="slide"><section id="timeline" class="dark">
+<p class="eyebrow">An event at a glance</p>
+<h2 class="title">Six stages, from weeks before to the drive home</h2>
+<div class="row" style="gap:20px;flex:1;align-items:stretch;margin-top:64px">
+<div class="card" style="padding:28px 24px"><p class="num" style="font-size:48px;margin:0">1</p><p class="small" style="font-weight:700;margin:0 0 12px;color:var(--greenOnDark)">Weeks before</p><h3 style="font-size:40px">Team list</h3><p class="txt" style="font-size:28px">Hub loads the teams and sends them to phones. Pre-scouting starts.</p></div>
+<div class="card" style="padding:28px 24px"><p class="num" style="font-size:48px;margin:0">2</p><p class="small" style="font-weight:700;margin:0 0 12px;color:var(--greenOnDark)">Schedule out</p><h3 style="font-size:40px">Schedule</h3><p class="txt" style="font-size:28px">Hub sends every phone the whole schedule and plans who scouts when.</p></div>
+<div class="card" style="padding:28px 24px"><p class="num" style="font-size:48px;margin:0">3</p><p class="small" style="font-weight:700;margin:0 0 12px;color:var(--greenOnDark)">Every match</p><h3 style="font-size:40px">Scout and scan</h3><p class="txt" style="font-size:28px">Scouts save. The lead scout scans all six phones.</p></div>
+<div class="card" style="padding:28px 24px"><p class="num" style="font-size:48px;margin:0">4</p><p class="small" style="font-weight:700;margin:0 0 12px;color:var(--greenOnDark)">All day</p><h3 style="font-size:40px">Stay current</h3><p class="txt" style="font-size:28px">TBA scores arrive, hubs sync, gaps get caught.</p></div>
+<div class="card" style="padding:28px 24px"><p class="num" style="font-size:48px;margin:0">5</p><p class="small" style="font-weight:700;margin:0 0 12px;color:var(--greenOnDark)">Selection</p><h3 style="font-size:40px">Pick list</h3><p class="txt" style="font-size:28px">Rank, compare, tag teams, mark them Picked.</p></div>
+<div class="card" style="padding:28px 24px"><p class="num" style="font-size:48px;margin:0">6</p><p class="small" style="font-weight:700;margin:0 0 12px;color:var(--greenOnDark)">After</p><h3 style="font-size:40px">Archive</h3><p class="txt" style="font-size:28px">Save a backup file, then Start a new event.</p></div>
+</div>
+
+</section>
+</div></div><div class="notes"><b>Notes:</b> The rest of the deck follows these six stages in order, with a diagram for each data transfer.</div><div class="frame"><div class="slide"><section id="install">
+<p class="eyebrow">Setup · step 1</p>
+<h2 class="title">Open the app on every device</h2>
+<div style="display:flex;gap:72px;margin-top:40px;flex:1">
+<div style="flex:1">
+<ol class="steps" style="margin-top:0">
+<li><b>Scout phones:</b> scan the code, or open the link ending in <b>#scout</b>. Then Add to Home Screen (iPhone: Share; Android: ⋮ → Install app).</li>
+<li><b>On each phone,</b> type the scout’s name. After scanning the schedule, they tap their station (Red 1 to Blue 3).</li>
+<li><b>Hubs:</b> open the link ending in <b>#hub</b>. Chrome: ⋮ → Install app. Edge: ⋯ → Apps → Install this site as an app. A plain browser tab works too.</li>
+<li><b>At the event,</b> the hub’s <b>Join</b> tab shows this same code, so a new scout can join in seconds.</li>
+<li><b>Updates</b> need no reinstall: close and reopen the app with internet.</li>
+</ol>
+</div>
+<div style="width:420px;display:flex;flex-direction:column;align-items:center">
+<img src="../app-qr.svg" alt="QR code that opens the scouting app on a phone" style="width:380px;height:380px;object-fit:contain;background:#FCFDFB;border-radius:20px;padding:20px">
+<p class="small" style="margin-top:20px;text-align:center">dbwells2.github.io/<br>2027ScoutApp/#scout</p>
+</div>
+</div>
+
+</section>
+</div></div><div class="notes"><b>Notes:</b> After the first visit with internet, the app opens with no internet at all. Uninstalling does not erase its data; the browser keeps it. To clear an event, use Start a new event (covered near the end).</div><div class="frame"><div class="slide"><section id="hubsetup">
+<p class="eyebrow">Setup · step 2</p>
+<h2 class="title">Set up the hubs</h2>
+<p class="lede">The first lead scout sets up a hub; every other hub connects and gets that setup.</p>
+<div class="row" style="flex:1;align-items:stretch">
+<div class="card" style="flex:1.35;border-color:var(--green)">
+<h3>Scout team hubs: the lead scouts’ phones</h3>
+<ol class="steps" style="margin-top:12px;font-size:28px">
+<li><b>Event tab:</b> event code, like 2027miket.</li>
+<li><b>TBA read key</b> from your own TBA account page. It stays on this hub.</li>
+<li><b>First hub only:</b> Our team = 5166, rotation, pick list. They sync.</li>
+<li><b>Data → Cloud sync:</b> paste the sheet link and password, Connect.</li>
+<li><b>Plug in the scanner’s receiver</b>, then Full screen and a long screen timeout, so scans never go to a locked phone.</li>
+</ol>
+</div>
+<div class="card">
+<h3>Client hubs: strategy, drive team, pit</h3>
+<ol class="steps" style="margin-top:12px;font-size:28px">
+<li><b>Data → Cloud sync:</b> paste the same link and password, Connect.</li>
+<li>Everything shared arrives on the first sync: matches, schedule, team list, pick list, rotation, our team.</li>
+</ol>
+<p class="txt" style="margin-top:16px">No TBA key, no event code to type.</p>
+</div>
+</div>
+
+</section>
+</div></div><div class="notes"><b>Notes:</b> A hub's first sync takes the sheet's pick list and rotation instead of sending its own, so a new hub can't wipe them. With a key, a hub re-reads TBA every 10 minutes while it is open and online, so official scores and rankings keep up by themselves. That can be turned off on the Event tab. The TBA key and the sheet link and password never go into phone codes, the Join code or the repo.</div><div class="frame"><div class="slide"><section id="sheet">
+<p class="eyebrow">Setup · step 3, once per event</p>
+<h2 class="title">Make the event’s Google Sheet</h2>
+<div style="display:flex;gap:64px;margin-top:32px;flex:1">
+<ol class="steps" style="flex:1.4;margin-top:0">
+<li>In the team’s Google account, make a <b>new sheet</b> for the event.</li>
+<li><b>Extensions → Apps Script.</b> Delete what’s there; paste all of <b>sheet-sync.gs</b> from the repo.</li>
+<li>Change <b>change-me</b> to your own team password. Save.</li>
+<li><b>Deploy → New deployment → Web app.</b> Execute as Me; access: Anyone. Allow access when Google asks.</li>
+<li>Copy the <b>Web app URL</b> (ends in /exec).</li>
+<li>On each hub: <b>Data → Cloud sync</b>, paste link and password, <b>Connect</b>.</li>
+</ol>
+<div style="flex:1;display:flex;flex-direction:column;gap:24px">
+<div class="card" style="flex:none"><h3 style="font-size:34px">Cell data, never a hotspot</h3><p class="txt">FIRST doesn’t allow phone hotspots at events. With no signal, nothing is lost: changes wait for the next try.</p></div>
+<div class="card" style="flex:none"><h3 style="font-size:34px">“Anyone” is safe</h3><p class="txt">The script does nothing without the password, and only hubs ever hold it.</p></div>
+</div>
+</div>
+
+</section>
+</div></div><div class="notes"><b>Notes:</b> If you change the script later, use Deploy, Manage deployments, edit, Version: New version, so the link stays the same. Use one sheet per event. Don't edit rows in the sheet; hubs would put them back.</div><div class="frame"><div class="slide"><section id="teamlist">
+<p class="eyebrow">Before the event</p>
+<h2 class="title">Team list: TBA to the hub to the phones</h2>
+<p class="lede">Load it weeks ahead, as soon as teams register. No schedule needed yet.</p>
+<div class="flow" style="margin-top:72px">
+<div class="fnode tba" style="width:400px"><p class="nt">The Blue Alliance</p><p class="ns">Team numbers and names, school, city, rookie year</p></div>
+<div class="link net"><p class="lt">internet</p><x-connector class="net" style="width:150px;height:0"></x-connector><p class="lb">read key</p></div>
+<div class="fnode hub" style="width:420px"><p class="nt">Lead scout’s hub</p><p class="ns">Event → Team list. Then Send to phones → Team list</p></div>
+<div class="link"><p class="lt">QR code</p><x-connector class="qr" style="width:150px;height:0"></x-connector><p class="lb">TEAMS1</p></div>
+<div class="fnode" style="width:400px"><p class="nt">Scout phones</p><p class="ns">Pre → Get team list from hub, then scan</p></div>
+</div>
+<div class="row" style="margin-top:64px">
+<div class="note" style="flex:1;margin-top:0"><b>No TBA key?</b> Copy the TBA Teams tab or the FIRST Events page and paste it into the hub.</div>
+<div class="note" style="flex:1;margin-top:0"><b>From here on,</b> pre-scouting and pick list tags work, and team pages show school and city.</div>
+</div>
+
+</section>
+</div></div><div class="notes"><b>Notes:</b> The team list code only carries numbers and names, so it is small. Team details from TBA (school, city, rookie year, website) stay on hubs and travel to other hubs through the sheet.</div><div class="frame"><div class="slide"><section id="prescout">
+<p class="eyebrow">Before the event</p>
+<h2 class="title">Pre-scouting: answers by QR code, photos by file</h2>
+<p class="lede">Each phone has a Pre mode with one page per team, filled in from video, the pits or an earlier event.</p>
+<p class="small" style="margin-top:40px;font-weight:700;color:var(--green)">ANSWERS</p>
+<div class="flow" style="margin-top:12px">
+<div class="fnode" style="width:420px"><p class="nt">Phone: Pre mode</p><p class="ns">Drive, size, auto, scoring, endgame, notes</p></div>
+<div class="link"><p class="lt">QR code</p><x-connector class="qr" style="width:150px;height:0"></x-connector><p class="lb">PRE1, many teams</p></div>
+<div class="fnode hub" style="width:420px"><p class="nt">Hub: Scan tab</p><p class="ns">Same place as match codes</p></div>
+<div class="link"><p class="lt">shows on</p><x-connector class="qr" style="width:110px;height:0"></x-connector><p class="lb">&#160;</p></div>
+<div class="fnode hub" style="width:330px"><p class="nt">Team page</p><p class="ns">and Compare</p></div>
+</div>
+<p class="small" style="margin-top:36px;font-weight:700;color:var(--orange)">PHOTOS (UP TO 4 PER TEAM)</p>
+<div class="flow" style="margin-top:12px">
+<div class="fnode" style="width:420px"><p class="nt">Phone: Save backup file</p><p class="ns">Bottom of the Pre screen</p></div>
+<div class="link"><p class="lt" style="color:var(--orange)">a file</p><x-connector class="sync" style="width:150px;height:0"></x-connector><p class="lb">USB, Drive, AirDrop</p></div>
+<div class="fnode hub" style="width:420px"><p class="nt">Hub: Data tab</p><p class="ns">Load backup file. Twice is safe.</p></div>
+</div>
+
+</section>
+</div></div><div class="notes"><b>Notes:</b> Photos are much too big for QR codes, so they travel only in backup files. The hub can also take photos itself on a team's page, which is handy with a tablet in the pits. Cloud sync does not carry photos.</div><div class="frame"><div class="slide"><section id="schedule">
+<p class="eyebrow">When the schedule is out</p>
+<h2 class="title">Schedule: every phone gets the whole schedule</h2>
+<p class="lede">FIRST posts the qualification schedule shortly before matches start.</p>
+<div class="flow" style="margin-top:72px">
+<div class="fnode tba" style="width:400px"><p class="nt">The Blue Alliance</p><p class="ns">Qualification schedule</p></div>
+<div class="link net"><p class="lt">internet</p><x-connector class="net" style="width:150px;height:0"></x-connector><p class="lb">every 10 min</p></div>
+<div class="fnode hub" style="width:420px"><p class="nt">Lead scout’s hub</p><p class="ns">Event → Load the schedule. Send to phones → Whole schedule.</p></div>
+<div class="link"><p class="lt">QR code</p><x-connector class="qr" style="width:150px;height:0"></x-connector><p class="lb">once</p></div>
+<div class="fnode" style="width:400px"><p class="nt">Scout phones</p><p class="ns">Scan, pick Red 1–3 or Blue 1–3. Teams fill in.</p></div>
+</div>
+<div class="row" style="margin-top:64px">
+<div class="note" style="flex:1;margin-top:0"><b>Safe to reload.</b> Nothing scouted is overwritten. A replay or extra match can be added by hand.</div>
+<div class="note" style="flex:1;margin-top:0"><b>Hands-off:</b> a hub with a key keeps checking and loads the schedule the moment TBA has it.</div>
+</div>
+
+</section>
+</div></div><div class="notes"><b>Notes:</b> Loading the schedule also fills in the team list, keeping names already there. Send the whole schedule: most scouts use their own phones and may change station, and a phone needs it only once unless the schedule itself changes. The Only Red 1 (and so on) codes are for team phones kept at one station. A lead scout who also scouts can tap Use this device's hub schedule instead of scanning.</div><div class="frame"><div class="slide"><section id="rotation">
+<p class="eyebrow">When the schedule is out</p>
+<h2 class="title">Who scouts when: a plan, then the real record</h2>
+<div class="row" style="flex:1;align-items:stretch;margin-top:56px">
+<div class="card">
+<p class="num">The plan · Scouts tab</p>
+<h3>Any hub builds the rotation; every hub gets it</h3>
+<ul class="steps" style="margin-top:8px;font-size:28px">
+<li>Type everyone’s name and matches per shift.</li>
+<li>Shifts are even, scouts move between stations, and with 12 or more nobody works two shifts in a row.</li>
+<li>Tap a name to swap someone. <b>Print</b> a sheet for the stands.</li>
+</ul>
+</div>
+<div class="card" style="border-color:var(--green)">
+<p class="num">The record · the phone</p>
+<h3>The name on the phone gets the credit</h3>
+<ul class="steps" style="margin-top:8px;font-size:28px">
+<li>Each match keeps the name that was on the phone when it was saved.</li>
+<li>Change the name for a sub; the phone asks who did any unsent matches.</li>
+<li>Mistakes? <b>Fix scout names</b> on the hub, for any range of matches.</li>
+</ul>
+</div>
+</div>
+
+</section>
+</div></div><div class="notes"><b>Notes:</b> Subs and schedule changes happen a lot, so the plan is only a suggestion. Coverage and accuracy use the real names from the phones. The rotation syncs between hubs but never goes to phones: share it by printout or the Scouts tab. Showing each scout their own matches on their phone is a follow-up idea.</div><div class="frame"><div class="slide"><section id="match">
+<p class="eyebrow">During matches</p>
+<h2 class="title">Every match: scout, show, scan</h2>
+<p class="lede">After each match the lead scout points the scanner at all six phones, one after another. No tapping on the hub between scans.</p>
+<div class="flow" style="margin-top:64px">
+<div class="fnode" style="width:270px"><p class="nt">Scout phone</p><p class="ns">Saves as you tap. Show QR code.</p></div>
+<div class="link"><p class="lt">QR code</p><x-connector class="qr" style="width:130px;height:0"></x-connector><p class="lb">6 phones</p></div>
+<div class="fnode" style="width:270px"><p class="nt">Scanner</p><p class="ns">Lead scout walks the row</p></div>
+<div class="link"><p class="lt" style="color:var(--ink)">receiver</p><x-connector class="bt" style="width:130px;height:0"></x-connector><p class="lb">types it in</p></div>
+<div class="fnode hub" style="width:270px"><p class="nt">Hub phone</p><p class="ns">Scan tab. A sound for each code.</p></div>
+<div class="link net"><p class="lt" style="color:var(--orange)">internet</p><x-connector class="sync" style="width:130px;height:0"></x-connector><p class="lb">sheet</p></div>
+<div class="fnode hub" style="width:270px"><p class="nt">Other hubs</p><p class="ns">Have it within 2 minutes</p></div>
+</div>
+<div class="row" style="margin-top:56px">
+<div class="note" style="flex:1;margin-top:0"><b>Many matches per code.</b> About 15 fit; more show as 1 of N.</div>
+<div class="note" style="flex:1;margin-top:0"><b>Rescanning is safe.</b> Phones keep every match; the hub ignores repeats.</div>
+<div class="note" style="flex:1;margin-top:0"><b>No scanner?</b> The hub’s own camera reads codes too.</div>
+</div>
+
+</section>
+</div></div><div class="notes"><b>Notes:</b> The scanner acts like a keyboard: through its 2.4G USB receiver it types the code's text into the hub's Scan box, about 220 characters a second, and the hub reads it when the line ends. Bluetooth works too but is about ten times slower, so it is only a backup. Each code ends with a check, so a dropped character gets the error buzz instead of a wrong number; scan again. Phones send everything not yet sent, so a missed sweep catches up on the next one.</div><div class="frame"><div class="slide"><section id="sounds">
+<p class="eyebrow">During matches</p>
+<h2 class="title">Listen to the hub, not the scanner</h2>
+<p class="lede">The scanner beeps whenever it reads a code. Only the hub’s sound says the data arrived.</p>
+<table class="tbl" style="margin-top:48px;font-size:30px">
+<tr><th style="width:24%">Hub sound</th><th style="width:38%">What it means</th><th>What to do</th></tr>
+<tr><td class="k">Rising chirp</td><td>Something new was added</td><td>Next phone</td></tr>
+<tr><td class="k">One flat beep</td><td>The hub already had all of it</td><td>Ask the scout: did you save the match?</td></tr>
+<tr><td class="k">Low double buzz</td><td>The code couldn’t be read, or failed its check</td><td>Scan it again (glare, cut off, a dropped character)</td></tr>
+<tr><td class="k">No sound</td><td>It never arrived: hub locked or scanner out of range</td><td>Wake the hub, scan again</td></tr>
+</table>
+<div class="row" style="margin-top:64px">
+<div class="note" style="flex:1;margin-top:0"><b>Auto-store mode (our pick):</b> out of range, the scanner keeps scans and sends them when it’s back.</div>
+<div class="note" style="flex:1;margin-top:0;border-color:var(--line)"><b>Storage mode:</b> keep every scan, then scan the upload barcode at the hub.</div>
+</div>
+
+</section>
+</div></div><div class="notes"><b>Notes:</b> A locked hub screen is the one real trap: the receiver still takes the scan, so the scanner thinks it arrived, but nothing reaches the app. Keep the hub on Full screen with a long screen timeout. On an iPhone hub, the silent switch mutes these sounds.</div><div class="frame"><div class="slide"><section id="practice" class="dark">
+<p class="eyebrow">Try it now</p>
+<h2 class="title">Scanner practice: scan six phones and hear the hub</h2>
+<div style="display:flex;gap:80px;margin-top:48px;flex:1;align-items:center">
+<div style="flex:1">
+<p class="lede" style="margin:0">Scan the code with your phone, turn the sound up, and tap a scout’s phone to scan it. Then try what goes wrong at events:</p>
+<ul class="steps" style="color:var(--darkSoft);margin-top:28px">
+<li>A scout who didn’t save the match</li>
+<li>The wrong screen, glare, and a match split over two codes</li>
+<li>Walking out of range in auto-store mode</li>
+<li>A locked hub screen, and storage mode with the upload barcode</li>
+</ul>
+<p class="small" style="margin-top:28px"><a href="https://dbwells2.github.io/2027ScoutApp/docs/scanner-practice.html" style="color:#6CCF92">dbwells2.github.io/2027ScoutApp/docs/scanner-practice.html</a></p>
+</div>
+<div style="width:460px;display:flex;flex-direction:column;align-items:center">
+<svg style="width:440px;height:440px;object-fit:contain;background:#FCFDFB;border-radius:24px;padding:24px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 41 41" shape-rendering="crispEdges" role="img" aria-label="QR code that opens the scanner practice page"><rect width="100%" height="100%" fill="#fff"/><path d="M4 4h1v1h-1zM5 4h1v1h-1zM6 4h1v1h-1zM7 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM10 4h1v1h-1zM13 4h1v1h-1zM20 4h1v1h-1zM23 4h1v1h-1zM24 4h1v1h-1zM25 4h1v1h-1zM26 4h1v1h-1zM27 4h1v1h-1zM28 4h1v1h-1zM30 4h1v1h-1zM31 4h1v1h-1zM32 4h1v1h-1zM33 4h1v1h-1zM34 4h1v1h-1zM35 4h1v1h-1zM36 4h1v1h-1zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM13 5h1v1h-1zM15 5h1v1h-1zM16 5h1v1h-1zM17 5h1v1h-1zM19 5h1v1h-1zM20 5h1v1h-1zM21 5h1v1h-1zM22 5h1v1h-1zM24 5h1v1h-1zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM13 6h1v1h-1zM14 6h1v1h-1zM15 6h1v1h-1zM18 6h1v1h-1zM19 6h1v1h-1zM23 6h1v1h-1zM25 6h1v1h-1zM27 6h1v1h-1zM30 6h1v1h-1zM32 6h1v1h-1zM33 6h1v1h-1zM34 6h1v1h-1zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h1v1h-1zM7 7h1v1h-1zM8 7h1v1h-1zM10 7h1v1h-1zM12 7h1v1h-1zM13 7h1v1h-1zM15 7h1v1h-1zM17 7h1v1h-1zM18 7h1v1h-1zM21 7h1v1h-1zM22 7h1v1h-1zM27 7h1v1h-1zM28 7h1v1h-1zM30 7h1v1h-1zM32 7h1v1h-1zM33 7h1v1h-1zM34 7h1v1h-1zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM10 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM20 8h1v1h-1zM21 8h1v1h-1zM22 8h1v1h-1zM23 8h1v1h-1zM24 8h1v1h-1zM25 8h1v1h-1zM26 8h1v1h-1zM27 8h1v1h-1zM28 8h1v1h-1zM30 8h1v1h-1zM32 8h1v1h-1zM33 8h1v1h-1zM34 8h1v1h-1zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM14 9h1v1h-1zM18 9h1v1h-1zM19 9h1v1h-1zM21 9h1v1h-1zM24 9h1v1h-1zM25 9h1v1h-1zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM8 10h1v1h-1zM9 10h1v1h-1zM10 10h1v1h-1zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h1v1h-1zM31 10h1v1h-1zM32 10h1v1h-1zM33 10h1v1h-1zM34 10h1v1h-1zM35 10h1v1h-1zM36 10h1v1h-1zM16 11h1v1h-1zM18 11h1v1h-1zM19 11h1v1h-1zM20 11h1v1h-1zM23 11h1v1h-1zM24 11h1v1h-1zM25 11h1v1h-1zM27 11h1v1h-1zM4 12h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM8 12h1v1h-1zM10 12h1v1h-1zM11 12h1v1h-1zM12 12h1v1h-1zM13 12h1v1h-1zM14 12h1v1h-1zM16 12h1v1h-1zM17 12h1v1h-1zM19 12h1v1h-1zM20 12h1v1h-1zM21 12h1v1h-1zM23 12h1v1h-1zM27 12h1v1h-1zM28 12h1v1h-1zM29 12h1v1h-1zM31 12h1v1h-1zM33 12h1v1h-1zM35 12h1v1h-1zM9 13h1v1h-1zM13 13h1v1h-1zM17 13h1v1h-1zM20 13h1v1h-1zM23 13h1v1h-1zM24 13h1v1h-1zM25 13h1v1h-1zM26 13h1v1h-1zM27 13h1v1h-1zM29 13h1v1h-1zM30 13h1v1h-1zM31 13h1v1h-1zM34 13h1v1h-1zM35 13h1v1h-1zM36 13h1v1h-1zM4 14h1v1h-1zM5 14h1v1h-1zM7 14h1v1h-1zM8 14h1v1h-1zM9 14h1v1h-1zM10 14h1v1h-1zM11 14h1v1h-1zM13 14h1v1h-1zM15 14h1v1h-1zM16 14h1v1h-1zM17 14h1v1h-1zM18 14h1v1h-1zM19 14h1v1h-1zM20 14h1v1h-1zM21 14h1v1h-1zM22 14h1v1h-1zM32 14h1v1h-1zM33 14h1v1h-1zM35 14h1v1h-1zM4 15h1v1h-1zM5 15h1v1h-1zM7 15h1v1h-1zM8 15h1v1h-1zM9 15h1v1h-1zM11 15h1v1h-1zM13 15h1v1h-1zM14 15h1v1h-1zM15 15h1v1h-1zM24 15h1v1h-1zM25 15h1v1h-1zM28 15h1v1h-1zM30 15h1v1h-1zM31 15h1v1h-1zM34 15h1v1h-1zM7 16h1v1h-1zM10 16h1v1h-1zM11 16h1v1h-1zM13 16h1v1h-1zM15 16h1v1h-1zM17 16h1v1h-1zM18 16h1v1h-1zM19 16h1v1h-1zM21 16h1v1h-1zM27 16h1v1h-1zM28 16h1v1h-1zM32 16h1v1h-1zM33 16h1v1h-1zM7 17h1v1h-1zM9 17h1v1h-1zM12 17h1v1h-1zM13 17h1v1h-1zM14 17h1v1h-1zM16 17h1v1h-1zM17 17h1v1h-1zM20 17h1v1h-1zM22 17h1v1h-1zM23 17h1v1h-1zM24 17h1v1h-1zM25 17h1v1h-1zM26 17h1v1h-1zM27 17h1v1h-1zM30 17h1v1h-1zM35 17h1v1h-1zM36 17h1v1h-1zM4 18h1v1h-1zM8 18h1v1h-1zM10 18h1v1h-1zM12 18h1v1h-1zM13 18h1v1h-1zM14 18h1v1h-1zM19 18h1v1h-1zM20 18h1v1h-1zM21 18h1v1h-1zM22 18h1v1h-1zM24 18h1v1h-1zM26 18h1v1h-1zM28 18h1v1h-1zM29 18h1v1h-1zM30 18h1v1h-1zM31 18h1v1h-1zM35 18h1v1h-1zM5 19h1v1h-1zM7 19h1v1h-1zM8 19h1v1h-1zM12 19h1v1h-1zM13 19h1v1h-1zM16 19h1v1h-1zM19 19h1v1h-1zM23 19h1v1h-1zM24 19h1v1h-1zM25 19h1v1h-1zM26 19h1v1h-1zM27 19h1v1h-1zM30 19h1v1h-1zM32 19h1v1h-1zM34 19h1v1h-1zM5 20h1v1h-1zM6 20h1v1h-1zM8 20h1v1h-1zM9 20h1v1h-1zM10 20h1v1h-1zM11 20h1v1h-1zM16 20h1v1h-1zM17 20h1v1h-1zM18 20h1v1h-1zM19 20h1v1h-1zM21 20h1v1h-1zM23 20h1v1h-1zM25 20h1v1h-1zM26 20h1v1h-1zM27 20h1v1h-1zM28 20h1v1h-1zM29 20h1v1h-1zM31 20h1v1h-1zM32 20h1v1h-1zM35 20h1v1h-1zM6 21h1v1h-1zM7 21h1v1h-1zM9 21h1v1h-1zM14 21h1v1h-1zM18 21h1v1h-1zM20 21h1v1h-1zM22 21h1v1h-1zM23 21h1v1h-1zM25 21h1v1h-1zM26 21h1v1h-1zM27 21h1v1h-1zM28 21h1v1h-1zM30 21h1v1h-1zM33 21h1v1h-1zM35 21h1v1h-1zM36 21h1v1h-1zM5 22h1v1h-1zM7 22h1v1h-1zM9 22h1v1h-1zM10 22h1v1h-1zM11 22h1v1h-1zM13 22h1v1h-1zM15 22h1v1h-1zM16 22h1v1h-1zM18 22h1v1h-1zM19 22h1v1h-1zM22 22h1v1h-1zM28 22h1v1h-1zM29 22h1v1h-1zM31 22h1v1h-1zM33 22h1v1h-1zM35 22h1v1h-1zM5 23h1v1h-1zM7 23h1v1h-1zM8 23h1v1h-1zM11 23h1v1h-1zM13 23h1v1h-1zM14 23h1v1h-1zM15 23h1v1h-1zM25 23h1v1h-1zM26 23h1v1h-1zM27 23h1v1h-1zM28 23h1v1h-1zM29 23h1v1h-1zM30 23h1v1h-1zM32 23h1v1h-1zM34 23h1v1h-1zM5 24h1v1h-1zM6 24h1v1h-1zM7 24h1v1h-1zM8 24h1v1h-1zM10 24h1v1h-1zM11 24h1v1h-1zM13 24h1v1h-1zM15 24h1v1h-1zM17 24h1v1h-1zM18 24h1v1h-1zM19 24h1v1h-1zM20 24h1v1h-1zM21 24h1v1h-1zM24 24h1v1h-1zM26 24h1v1h-1zM28 24h1v1h-1zM29 24h1v1h-1zM31 24h1v1h-1zM32 24h1v1h-1zM35 24h1v1h-1zM4 25h1v1h-1zM5 25h1v1h-1zM7 25h1v1h-1zM11 25h1v1h-1zM16 25h1v1h-1zM17 25h1v1h-1zM20 25h1v1h-1zM21 25h1v1h-1zM22 25h1v1h-1zM23 25h1v1h-1zM24 25h1v1h-1zM25 25h1v1h-1zM27 25h1v1h-1zM30 25h1v1h-1zM33 25h1v1h-1zM35 25h1v1h-1zM36 25h1v1h-1zM4 26h1v1h-1zM6 26h1v1h-1zM9 26h1v1h-1zM10 26h1v1h-1zM18 26h1v1h-1zM19 26h1v1h-1zM21 26h1v1h-1zM30 26h1v1h-1zM33 26h1v1h-1zM35 26h1v1h-1zM4 27h1v1h-1zM6 27h1v1h-1zM8 27h1v1h-1zM12 27h1v1h-1zM13 27h1v1h-1zM14 27h1v1h-1zM16 27h1v1h-1zM18 27h1v1h-1zM19 27h1v1h-1zM22 27h1v1h-1zM25 27h1v1h-1zM26 27h1v1h-1zM29 27h1v1h-1zM33 27h1v1h-1zM34 27h1v1h-1zM4 28h1v1h-1zM7 28h1v1h-1zM10 28h1v1h-1zM12 28h1v1h-1zM13 28h1v1h-1zM14 28h1v1h-1zM16 28h1v1h-1zM17 28h1v1h-1zM18 28h1v1h-1zM19 28h1v1h-1zM20 28h1v1h-1zM21 28h1v1h-1zM24 28h1v1h-1zM26 28h1v1h-1zM28 28h1v1h-1zM29 28h1v1h-1zM30 28h1v1h-1zM31 28h1v1h-1zM32 28h1v1h-1zM36 28h1v1h-1zM12 29h1v1h-1zM13 29h1v1h-1zM17 29h1v1h-1zM20 29h1v1h-1zM21 29h1v1h-1zM22 29h1v1h-1zM23 29h1v1h-1zM24 29h1v1h-1zM27 29h1v1h-1zM28 29h1v1h-1zM32 29h1v1h-1zM33 29h1v1h-1zM34 29h1v1h-1zM36 29h1v1h-1zM4 30h1v1h-1zM5 30h1v1h-1zM6 30h1v1h-1zM7 30h1v1h-1zM8 30h1v1h-1zM9 30h1v1h-1zM10 30h1v1h-1zM12 30h1v1h-1zM14 30h1v1h-1zM15 30h1v1h-1zM16 30h1v1h-1zM18 30h1v1h-1zM19 30h1v1h-1zM20 30h1v1h-1zM21 30h1v1h-1zM24 30h1v1h-1zM26 30h1v1h-1zM27 30h1v1h-1zM28 30h1v1h-1zM30 30h1v1h-1zM32 30h1v1h-1zM34 30h1v1h-1zM35 30h1v1h-1zM4 31h1v1h-1zM10 31h1v1h-1zM13 31h1v1h-1zM15 31h1v1h-1zM19 31h1v1h-1zM20 31h1v1h-1zM22 31h1v1h-1zM25 31h1v1h-1zM26 31h1v1h-1zM27 31h1v1h-1zM28 31h1v1h-1zM32 31h1v1h-1zM33 31h1v1h-1zM34 31h1v1h-1zM36 31h1v1h-1zM4 32h1v1h-1zM6 32h1v1h-1zM7 32h1v1h-1zM8 32h1v1h-1zM10 32h1v1h-1zM12 32h1v1h-1zM14 32h1v1h-1zM15 32h1v1h-1zM21 32h1v1h-1zM26 32h1v1h-1zM28 32h1v1h-1zM29 32h1v1h-1zM30 32h1v1h-1zM31 32h1v1h-1zM32 32h1v1h-1zM4 33h1v1h-1zM6 33h1v1h-1zM7 33h1v1h-1zM8 33h1v1h-1zM10 33h1v1h-1zM12 33h1v1h-1zM14 33h1v1h-1zM16 33h1v1h-1zM17 33h1v1h-1zM22 33h1v1h-1zM24 33h1v1h-1zM25 33h1v1h-1zM26 33h1v1h-1zM28 33h1v1h-1zM29 33h1v1h-1zM31 33h1v1h-1zM32 33h1v1h-1zM34 33h1v1h-1zM4 34h1v1h-1zM6 34h1v1h-1zM7 34h1v1h-1zM8 34h1v1h-1zM10 34h1v1h-1zM12 34h1v1h-1zM14 34h1v1h-1zM17 34h1v1h-1zM18 34h1v1h-1zM19 34h1v1h-1zM25 34h1v1h-1zM26 34h1v1h-1zM29 34h1v1h-1zM30 34h1v1h-1zM35 34h1v1h-1zM4 35h1v1h-1zM10 35h1v1h-1zM12 35h1v1h-1zM14 35h1v1h-1zM16 35h1v1h-1zM17 35h1v1h-1zM24 35h1v1h-1zM25 35h1v1h-1zM26 35h1v1h-1zM29 35h1v1h-1zM32 35h1v1h-1zM33 35h1v1h-1zM34 35h1v1h-1zM4 36h1v1h-1zM5 36h1v1h-1zM6 36h1v1h-1zM7 36h1v1h-1zM8 36h1v1h-1zM9 36h1v1h-1zM10 36h1v1h-1zM12 36h1v1h-1zM14 36h1v1h-1zM16 36h1v1h-1zM18 36h1v1h-1zM19 36h1v1h-1zM20 36h1v1h-1zM21 36h1v1h-1zM24 36h1v1h-1zM26 36h1v1h-1zM27 36h1v1h-1zM28 36h1v1h-1zM33 36h1v1h-1zM35 36h1v1h-1z" fill="#000"/></svg>
+<p class="small" style="margin-top:20px;text-align:center">Scan to practice on your phone</p>
+</div>
+</div>
+
+</section>
+</div></div><div class="notes"><b>Notes:</b> To demo it live, click the link to open the practice page in a browser and show it full screen. Each scout phone on the page has a menu of problems to try. The same page is in the repo at docs/scanner-practice.html.</div><div class="frame"><div class="slide"><section id="coverage">
+<p class="eyebrow">During matches</p>
+<h2 class="title">Catching gaps before they become holes</h2>
+<p class="lede">Three checks, from right after a sweep to the end of the day.</p>
+<div class="row" style="flex:1;align-items:stretch">
+<div class="card"><p class="num">After every sweep</p><h3>Still missing</h3><p class="txt">The Scan tab lists each robot not yet in, with the scout’s name. Find that phone and scan it.</p></div>
+<div class="card"><p class="num">Any time</p><h3>Coverage grid</h3><p class="txt">Scouts tab. Every robot in every match:</p>
+<p class="txt" style="margin-top:12px"><b style="color:#007234">■ Green</b> scanned<br><b style="color:#2A5DB0">■ Blue</b> scanned, other scout<br><b style="color:#B3261E">■ Red</b> missing</p></div>
+<div class="card"><p class="num">With official scores</p><h3>Scouting check</h3><p class="txt">Matches tab compares each alliance’s scouted points with the official score and flags big gaps.</p></div>
+</div>
+
+</section>
+</div></div><div class="notes"><b>Notes:</b> A missing robot is almost never lost: the phone still has it. The usual fix is to scan that phone again. If a phone breaks, load its backup file on the hub.</div><div class="frame"><div class="slide"><section id="cloud">
+<p class="eyebrow">Hubs and the Google Sheet</p>
+<h2 class="title">What every hub shares, and what stays put</h2>
+<p class="lede">A hub sends changes a few seconds after they happen and checks for others’ every 2 minutes. Where two hubs have the same record, the newer one wins.</p>
+<div class="row" style="flex:1;align-items:stretch;margin-top:40px">
+<div class="card" style="border-color:var(--orange)">
+<h3>Shared through the sheet</h3>
+<ul class="steps" style="margin-top:8px;font-size:28px">
+<li>Matches and pre-scouting answers</li>
+<li>Schedule, with official scores, rankings and replays</li>
+<li>Team list, with school and city</li>
+<li>Event name, dates and place</li>
+<li>Pick list tags, notes and Picked marks</li>
+<li>Scout rotation and our team number</li>
+</ul>
+</div>
+<div class="card">
+<h3>Stays on each hub</h3>
+<ul class="steps" style="margin-top:8px;font-size:28px">
+<li>Robot photos and backup files</li>
+<li>TBA key, sheet link and password, settings</li>
+</ul>
+</div>
+</div>
+
+</section>
+</div></div><div class="notes"><b>Notes:</b> The chip next to the record count shows Synced, or how many records are waiting. Scouts' phones never touch the sheet; they still send by QR code. Records deleted on a hub are not deleted from the sheet. The pick list and rotation each travel whole, so the newest change wins: edit them on one hub at a time.</div><div class="frame"><div class="slide"><section id="tba">
+<p class="eyebrow">The Blue Alliance</p>
+<h2 class="title">Official numbers reach every hub on their own</h2>
+<p class="lede">Scout team hubs have keys and read TBA while open and online; the sheet carries the results to client hubs.</p>
+<div class="flow" style="margin-top:56px">
+<div class="fnode tba" style="width:260px"><p class="nt">TBA</p><p class="ns">Scores, ranks, event info</p></div>
+<div class="link net"><p class="lt">internet</p><x-connector class="net" style="width:120px;height:0"></x-connector><p class="lb">every 10 min</p></div>
+<div class="fnode hub" style="width:260px"><p class="nt">Scout hubs</p><p class="ns">Each has a key</p></div>
+<div class="link"><p class="lt" style="color:var(--orange)">sync</p><x-connector class="sync" style="width:120px;height:0"></x-connector><p class="lb">seconds later</p></div>
+<div class="fnode sheet" style="width:260px"><p class="nt">Sheet</p><p class="ns">Event tab</p></div>
+<div class="link"><p class="lt" style="color:var(--orange)">sync</p><x-connector class="sync" style="width:120px;height:0"></x-connector><p class="lb">every 2 min</p></div>
+<div class="fnode hub" style="width:260px"><p class="nt">Client hubs</p><p class="ns">No key needed</p></div>
+</div>
+<div style="display:flex;gap:32px;margin-top:56px;align-items:center">
+<p style="margin:0;font-size:28px;font-weight:600;background:var(--purpleTint);color:var(--purple);border:2px solid var(--purple);border-radius:14px;padding:14px 22px">Purple: official, from TBA</p>
+<p class="small" style="flex:1;font-size:28px">Rank, ranking score, W-L-T and OPR (the app works out OPR from official alliance scores). Plain numbers come from our own scouting.</p>
+</div>
+<div class="row" style="margin-top:56px">
+<div class="note" style="flex:1;margin-top:0"><b>Before matches,</b> it keeps checking and loads the schedule once TBA posts it.</div>
+<div class="note" style="flex:1;margin-top:0"><b>No signal?</b> Nothing is lost. It catches up at the next try.</div>
+<div class="note" style="flex:1;margin-top:0"><b>Don’t want it?</b> Turn automatic updates off on the Event tab.</div>
+</div>
+
+</section>
+</div></div><div class="notes"><b>Notes:</b> The same purple tint marks official numbers on the Teams tab, team pages, Preview and Compare, so nobody mixes them up with scouted averages. We don't calculate OPR from scouting because TBA's official scores are more accurate. Several hubs with keys are fine: they read the same numbers, so their copies match.</div><div class="frame"><div class="slide"><section id="analysis">
+<p class="eyebrow">Using the data</p>
+<h2 class="title">Where to look on the hub</h2>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px;margin-top:48px;flex:1">
+<div class="card"><h3>Teams</h3><p class="txt" style="font-size:26px">Ranks every team by average points, with official rank and OPR. Can drop each team’s worst match.</p></div>
+<div class="card"><h3>Preview</h3><p class="txt" style="font-size:26px">A match’s six robots side by side, with predicted scores. Set Our team to jump to our matches.</p></div>
+<div class="card"><h3>Compare</h3><p class="txt" style="font-size:26px">Any teams side by side, pre-scouting included.</p></div>
+<div class="card"><h3>Matches</h3><p class="txt" style="font-size:26px">Scouting check: scouted points against official scores.</p></div>
+<div class="card"><h3>Scouts</h3><p class="txt" style="font-size:26px">Most accurate scouts, and who counts high or low.</p></div>
+<div class="card"><h3>Data</h3><p class="txt" style="font-size:26px">CSV of matches, teams and pre-scouting for a spreadsheet.</p></div>
+</div>
+
+</section>
+</div></div><div class="notes"><b>Notes:</b> Preview works before a match is played: it uses the scouting data so far for those six teams. The scout accuracy check splits each alliance's gap from the official score among its three scouts, the way OPR splits a score among robots.</div><div class="frame"><div class="slide"><section id="picklist" class="dark">
+<p class="eyebrow">Alliance selection</p>
+<h2 class="title">The pick list syncs to every hub</h2>
+<p class="lede">Tags, notes and Picked marks reach every hub. The newest change wins, so one person edits during selection.</p>
+<div class="row" style="flex:1;align-items:stretch">
+<div class="card"><p class="num">1 · Before</p><h3>Tag teams</h3><p class="txt">Teams tab: tap a tag to cycle no tag → 1st pick → 2nd pick → Avoid.</p></div>
+<div class="card"><p class="num">2 · Before</p><h3>Add notes</h3><p class="txt">On each team page, under Notes for the pick list.</p></div>
+<div class="card"><p class="num">3 · Live</p><h3>Tick Picked</h3><p class="txt">As teams are taken they grey out. Hide picked teams to see who’s left.</p></div>
+</div>
+
+</section>
+</div></div><div class="notes"><b>Notes:</b> Pick list tags work as soon as the team list is loaded, before any match. Ideas to decide later: a separate or read-only pick list for strategy, a hub setting to stop pulling pick list changes, and locking the data once it's all in. The Team summary CSV on the Data tab includes each team's tag, picked mark and notes, if you want a printout.</div><div class="frame"><div class="slide"><section id="backup">
+<p class="eyebrow">Keeping it safe</p>
+<h2 class="title">Backups, and starting the next event</h2>
+<div class="row" style="flex:1;align-items:stretch;margin-top:56px">
+<div class="card"><p class="num">Every device</p><h3>Save backup file</h3><p class="txt">One file with everything on that hub or phone. A broken phone’s backup, loaded on the hub, rescues matches it never sent.</p></div>
+<div class="card"><p class="num">Chromebook or computer</p><h3>Auto-backup</h3><p class="txt">Pick a file once; it’s rewritten after every change. Phones can’t, so the hub shows <b>Not backed up</b> until you save one.</p></div>
+<div class="card"><p class="num">After the event</p><h3>Start a new event</h3><p class="txt">Offers to save a backup first: that file is the archive. To look back later, Load backup file → Replace.</p></div>
+</div>
+
+</section>
+</div></div><div class="notes"><b>Notes:</b> Loading a backup merges by default: the newer copy of each record wins, and loading the same file twice duplicates nothing. Start a new event keeps scout names, station, team number, the TBA key and settings. It also disconnects the hub from its Google Sheet, since each sheet holds one event. Uninstalling the app does not clear its data.</div><div class="frame"><div class="slide"><section id="beta" class="foot">
+<p class="eyebrow">Beta testing</p>
+<h2 class="title">What to test, and how to report it</h2>
+<div style="display:flex;gap:48px;margin-top:40px;flex:1">
+<div class="card" style="flex:1">
+<h3>Practice with sample data</h3>
+<ol class="steps" style="margin-top:8px;font-size:28px">
+<li>Hub, Event tab: <b>Load sample schedule</b>.</li>
+<li>Phone: <b>Add 12 sample matches</b>, then Show QR code and scan it.</li>
+<li>Hub, Data tab: <b>Load sample event</b> for full Teams and Preview tabs.</li>
+<li>Real data: a TBA key and any past 2025 event code.</li>
+</ol>
+</div>
+<div class="card" style="flex:1.2;border-color:var(--green)">
+<h3>Not tried yet: please test</h3>
+<ul class="steps" style="margin-top:8px;font-size:28px">
+<li>Two lead scout phones syncing on cell data, pick list too</li>
+<li>The scanner receiver on a phone hub (USB-C adapter)</li>
+<li>Scanner auto-store: out of range, then back</li>
+<li>An iPhone as a scout phone and as a hub</li>
+<li>Airplane mode: the app still opens and scouts</li>
+<li>Robot photos with a phone camera</li>
+<li>A lead scout who also scouts: Scouted on this device</li>
+</ul>
+</div>
+</div>
+<p class="footer"><b>Report:</b> device and browser, what you did, what happened, a screenshot. Send to [where reports go].</p>
+
+</section>
+</div></div><div class="notes"><b>Notes:</b> Sample data is safe to load on a test device. Use Start a new event to clear it afterwards. The scanner practice slide earlier is a good warm-up before trying the real scanner.</div>
+<script>const fit=()=>document.querySelectorAll('.frame').forEach(f=>f.firstElementChild.style.transform='scale('+f.clientWidth/1920+')');addEventListener('resize',fit);fit();</script>
+</body></html>

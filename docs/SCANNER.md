@@ -13,7 +13,7 @@ The hub can read phone QR codes with its own camera, but a handheld 2D scanner i
 - **We use the 2.4G USB receiver, not Bluetooth** (decided December 24, 2026). Measured on the hub tablet: receiver about 220 characters a second, Bluetooth 12 to 55. The receiver is USB-A, so the hub needs a small USB-C adapter; keep the adapter on the receiver so they stay together.
 - The NT-1228BL memory is listed as "64 KB to 2 MB" depending on the listing. Our codes are text and a full code is about 1 KB, so even 64 KB holds dozens of codes. It only matters when scanning far from the hub.
 
-Settings are made by scanning setup barcodes. The ones we use are on one printable page, [scanner codes](https://dbwells2.github.io/2027ScoutApp/docs/scanner-codes.html) (file `docs/scanner-codes.html`), taken from the NT-1228BL manual (v1.0.0, June 2026): setup steps 1 to 9 in order for the receiver, plus codes for when something goes wrong (upload, modes, pairing the receiver again). A second page, [Bluetooth or receiver](https://dbwells2.github.io/2027ScoutApp/docs/scanner-switch.html) (file `docs/scanner-switch.html`), has the codes to switch between Bluetooth and the receiver, for when the receiver is lost. None are needed at a normal event: auto-store sends stored scans by itself. Keep a printout and the manual PDF with the scanner kit. Note that sending Enter after each code is off by default on this scanner; setup step 6 turns it on.
+Settings are made by scanning setup barcodes. The ones we use are on one printable page, [scanner codes](https://dbwells2.github.io/2027ScoutApp/docs/scanner-codes.html) (file `docs/scanner-codes.html`), taken from the NT-1228BL manual (v1.0.0, June 2026): setup steps 1 to 10 in order for the receiver, plus codes for when something goes wrong (upload, modes, pairing the receiver again, a slower typing speed). A second page, [Bluetooth or receiver](https://dbwells2.github.io/2027ScoutApp/docs/scanner-switch.html) (file `docs/scanner-switch.html`), has the codes to switch between Bluetooth and the receiver, for when the receiver is lost. None are needed at a normal event: auto-store sends stored scans by itself. Keep a printout and the manual PDF with the scanner kit. Note that sending Enter after each code is off by default on this scanner; setup step 7 turns it on.
 
 ## Live scanning or storage mode
 **Use auto-store (live), not plain storage mode.** Each scan goes to the hub at once; only scans that can't reach it are stored and sent later. (Decided December 22, 2026.)
@@ -27,7 +27,7 @@ Storage mode also works: the Scan tab takes a whole batch at once. Use it only i
 The plan for 2027: an Android phone with internet is the main hub. It has the TBA key and the Google Sheet link, and the scanner's receiver plugs into it.
 
 1. **Plug the receiver into the hub** (with the USB-C adapter).
-2. **Scanner settings:** scan setup steps 1 to 9 on the [scanner codes](https://dbwells2.github.io/2027ScoutApp/docs/scanner-codes.html) sheet, in order: factory reset; **2.4G receiver** mode; **pair with the receiver**; **receiver as keyboard**; keyboard language **US English**; **Enter** after each code; **auto-store** of failed sends with **clear after upload**; sleep after 30 minutes. Then on the hub, **Settings → System → Keyboard (Languages & input) → Physical keyboard**: layout **English (US)**. Android may hide the on-screen keyboard while the scanner is connected; turn on **Use on-screen keyboard** there to get it back for typing.
+2. **Scanner settings:** scan setup steps 1 to 10 on the [scanner codes](https://dbwells2.github.io/2027ScoutApp/docs/scanner-codes.html) sheet, in order: factory reset; **2.4G receiver** mode; **pair with the receiver**; **receiver as keyboard** at high speed; **scanner at top speed** to match; keyboard language **US English**; **Enter** after each code; **auto-store** of failed sends with **clear after upload**; sleep after 30 minutes. Then on the hub, **Settings → System → Keyboard (Languages & input) → Physical keyboard**: layout **English (US)**. Android may hide the on-screen keyboard while the scanner is connected; turn on **Use on-screen keyboard** there to get it back for typing.
 3. **In the app** (Hub mode):
    - Tap **Full screen**: it keeps the screen awake. If the phone locks, scans are lost: the receiver usually still takes them, so the scanner thinks they arrived and doesn't store them. No hub sound after a scan means trouble; unlock and scan that phone again (phones keep their matches, so nothing is lost for good). Also set the phone's screen timeout long.
    - Turn media volume up for the scan sounds.
@@ -54,7 +54,7 @@ An Android phone is the easier hub, but an iPhone works. Camera scanning, TBA, c
 
 ## Typing speed over Bluetooth (backup only)
 
-Over Bluetooth, the scanner types each code into the hub like a keyboard, waiting 10 ms after each character by default. A full phone code is up to about 900 characters, so it can take 9 seconds or more to arrive. The manual's section 6.8 (Bluetooth keyboard transmission speed) has faster settings; [scanner-speed-codes.png](scanner-speed-codes.png) has three of them:
+Over Bluetooth, the scanner types each code into the hub like a keyboard, waiting 10 ms after each character by default. (This setting is for Bluetooth only. The receiver has its own, already at top speed: see the next section.) A full phone code is up to about 900 characters, so it can take 9 seconds or more to arrive. The manual's section 6.8 (Bluetooth keyboard transmission speed) has faster settings; [scanner-speed-codes.png](scanner-speed-codes.png) has three of them:
 - `AT+HIDDLY=6`: 6 ms. Try this first.
 - `AT+HIDDLY=2`: 2 ms, the fastest, about 2 seconds for a full code.
 - `AT+HIDDLY=10`: back to the default.
@@ -67,7 +67,11 @@ Over Bluetooth the scanner is a keyboard, and Android takes keyboard messages at
 
 The scanner's 2.4G USB receiver is about ten times faster: about 220 characters a second, so a phone's 12 unsent matches arrive in under 4 seconds. Its setup (manual sections 5.2 to 5.4) is setup steps 2 to 4 on the scanner codes sheet. The switch sheet goes back and forth.
 
-The manual has receiver speed settings (section 5.4: high, medium, low; we use high, the code in step 4), but says the scanner's own USB speed (section 4.2) must be set to match, or long codes break. Not needed so far. If codes often buzz as damaged with the receiver, that is the place to look.
+The receiver has its own typing speed, separate from Bluetooth's (the 10 ms default and the 2 ms code below are Bluetooth only and do nothing with the receiver). The manual (section 4.2, and "Receiver keyboard transmission speed" after 5.4) has two settings that must match, or long codes break:
+- **The receiver's speed:** `$USB#KEY` is high (setup step 4, which also makes the receiver a keyboard), `$USB#KEY4` medium, `$USB#KEY9` low.
+- **The scanner's own speed:** `%KB#SP1` is top speed and the factory default (setup step 5 sets it anyway); `%KB#SP4`, `%KB#SP7` and `%KB#SP9` are slower.
+
+The manual's example "KB SP=2,4" (scanner 2 ms, receiver 4 ms) suggests the numbers are milliseconds per key, so medium (`%KB#SP4` with `$USB#KEY4`) would be about half our measured 220 characters a second. That pairing is our reading of the manual, not tested. Use it only if many codes buzz as damaged with the receiver: it is codes G and H on the scanner codes sheet, and setup steps 4 and 5 go back to fast. The manual's "Read keyboard speed" code (`%KB#SP`) types the current setting, such as "KB SP=2,4", into whatever has focus (scan it into a notes app, not the hub).
 
 The hub's Imports list shows each scan's speed ("752 characters in 4.0 s"), for comparing setups.
 
