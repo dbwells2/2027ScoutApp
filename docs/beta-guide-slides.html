@@ -168,7 +168,7 @@ html,body{margin:0;background:#0B120E}
 <div style="flex:1">
 <ol class="steps" style="margin-top:0">
 <li><b>Scout phones:</b> scan the code, or open the link ending in <b>#scout</b>. Then Add to Home Screen (iPhone: Share; Android: ⋮ → Install app).</li>
-<li><b>On each phone,</b> type the scout’s name. After scanning the schedule, they tap their station (Red 1 to Blue 3).</li>
+<li><b>On each phone,</b> type the <b>scout password</b> once (from the lead scout), then the scout’s name. After scanning the schedule, they tap their station (Red 1 to Blue 3).</li>
 <li><b>Hubs:</b> open the link ending in <b>#hub</b>. Chrome: ⋮ → Install app. Edge: ⋯ → Apps → Install this site as an app. A plain browser tab works too.</li>
 <li><b>At the event,</b> the hub’s <b>Join</b> tab shows this same code, so a new scout can join in seconds.</li>
 <li><b>Updates</b> need no reinstall: close and reopen the app with internet.</li>
@@ -181,7 +181,7 @@ html,body{margin:0;background:#0B120E}
 </div>
 
 </section>
-</div></div><div class="notes"><b>Notes:</b> After the first visit with internet, the app opens with no internet at all. Uninstalling does not erase its data; the browser keeps it. To clear an event, use Start a new event (covered near the end).</div><div class="frame"><div class="slide"><section id="hubsetup">
+</div></div><div class="notes"><b>Notes:</b> After the first visit with internet, the app opens with no internet at all. Uninstalling does not erase its data; the browser keeps it. To clear an event, use Start a new event (covered near the end). The scout password is not case-sensitive. A phone with a wrong one still scouts, but the hub refuses its codes and says why: tap Change it under Send to hub and show the code again.</div><div class="frame"><div class="slide"><section id="hubsetup">
 <p class="eyebrow">Setup · step 2</p>
 <h2 class="title">Set up the hubs</h2>
 <p class="lede">The first lead scout sets up a hub; every other hub connects and gets that setup.</p>
@@ -192,41 +192,41 @@ html,body{margin:0;background:#0B120E}
 <li><b>Event tab:</b> event code, like 2027miket.</li>
 <li><b>TBA read key</b> from your own TBA account page. It stays on this hub.</li>
 <li><b>First hub only:</b> Our team = 5166, rotation, pick list. They sync.</li>
-<li><b>Data → Cloud sync:</b> paste the sheet link and password, Connect.</li>
+<li><b>Data → Cloud sync:</b> paste the sheet link and the <b>hub password</b>, Connect. Until then, the hub is read-only.</li>
 <li><b>Plug in the scanner’s receiver</b>, then Full screen and a long screen timeout, so scans never go to a locked phone.</li>
 </ol>
 </div>
 <div class="card">
 <h3>Client hubs: strategy, drive team, pit</h3>
 <ol class="steps" style="margin-top:12px;font-size:28px">
-<li><b>Data → Cloud sync:</b> paste the same link and password, Connect.</li>
+<li><b>Data → Cloud sync:</b> paste the same link and the <b>read password</b>, Connect.</li>
 <li>Everything shared arrives on the first sync: matches, schedule, team list, pick list, rotation, our team.</li>
 </ol>
-<p class="txt" style="margin-top:16px">No TBA key, no event code to type.</p>
+<p class="txt" style="margin-top:16px">No TBA key, no event code. Read-only: they see everything and can’t change anything.</p>
 </div>
 </div>
 
 </section>
-</div></div><div class="notes"><b>Notes:</b> A hub's first sync takes the sheet's pick list and rotation instead of sending its own, so a new hub can't wipe them. With a key, a hub re-reads TBA every 10 minutes while it is open and online, so official scores and rankings keep up by themselves. That can be turned off on the Event tab. The TBA key and the sheet link and password never go into phone codes, the Join code or the repo.</div><div class="frame"><div class="slide"><section id="sheet">
+</div></div><div class="notes"><b>Notes:</b> A hub's first sync takes the sheet's pick list and rotation instead of sending its own, so a new hub can't wipe them. With a key, a hub re-reads TBA every 10 minutes while it is open and online, so official scores and rankings keep up by themselves. That can be turned off on the Event tab. Hub mode stays read-only, even with no sheet, until the hub connects once with the hub password and internet; after that it works offline. Practice on a practice sheet with its own passwords. A hub with sample data on it must Start a new event before it can connect. The TBA key and the sheet link and passwords never go into phone codes, the Join code or the repo.</div><div class="frame"><div class="slide"><section id="sheet">
 <p class="eyebrow">Setup · step 3, once per event</p>
 <h2 class="title">Make the event’s Google Sheet</h2>
 <div style="display:flex;gap:64px;margin-top:32px;flex:1">
 <ol class="steps" style="flex:1.4;margin-top:0">
 <li>In the team’s Google account, make a <b>new sheet</b> for the event.</li>
 <li><b>Extensions → Apps Script.</b> Delete what’s there; paste all of <b>sheet-sync.gs</b> from the repo.</li>
-<li>Change <b>change-me</b> to your own team password. Save.</li>
+<li>Replace each <b>change-me</b>: a <b>read</b>, a <b>hub</b> and a <b>scout</b> password, all different. Save.</li>
 <li><b>Deploy → New deployment → Web app.</b> Execute as Me; access: Anyone. Allow access when Google asks.</li>
 <li>Copy the <b>Web app URL</b> (ends in /exec).</li>
-<li>On each hub: <b>Data → Cloud sync</b>, paste link and password, <b>Connect</b>.</li>
+<li>Hubs: <b>Data → Cloud sync</b>, link and hub password (viewers: read password). Scouts get the scout password.</li>
 </ol>
 <div style="flex:1;display:flex;flex-direction:column;gap:24px">
 <div class="card" style="flex:none"><h3 style="font-size:34px">Cell data, never a hotspot</h3><p class="txt">FIRST doesn’t allow phone hotspots at events. With no signal, nothing is lost: changes wait for the next try.</p></div>
-<div class="card" style="flex:none"><h3 style="font-size:34px">“Anyone” is safe</h3><p class="txt">The script does nothing without the password, and only hubs ever hold it.</p></div>
+<div class="card" style="flex:none"><h3 style="font-size:34px">“Anyone” is safe</h3><p class="txt">Nothing works without a password, and only the hub password can change data.</p></div>
 </div>
 </div>
 
 </section>
-</div></div><div class="notes"><b>Notes:</b> If you change the script later, use Deploy, Manage deployments, edit, Version: New version, so the link stays the same. Use one sheet per event. Don't edit rows in the sheet; hubs would put them back.</div><div class="frame"><div class="slide"><section id="teamlist">
+</div></div><div class="notes"><b>Notes:</b> Read password: anyone who views, shared widely. Hub password: lead scouts and strategy. Scout password: every scout, typed once per phone. If you change the script later, use Deploy, Manage deployments, edit, Version: New version, so the link stays the same. Use one sheet per event. Don't edit rows in the sheet; hubs would put them back.</div><div class="frame"><div class="slide"><section id="teamlist">
 <p class="eyebrow">Before the event</p>
 <h2 class="title">Team list: TBA to the hub to the phones</h2>
 <p class="lede">Load it weeks ahead, as soon as teams register. No schedule needed yet.</p>
@@ -395,7 +395,7 @@ html,body{margin:0;background:#0B120E}
 <h3>Stays on each hub</h3>
 <ul class="steps" style="margin-top:8px;font-size:28px">
 <li>Robot photos and backup files</li>
-<li>TBA key, sheet link and password, settings</li>
+<li>TBA key, sheet link and passwords, settings</li>
 </ul>
 </div>
 </div>
