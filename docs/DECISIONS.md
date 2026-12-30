@@ -24,6 +24,8 @@ Why the app works the way it does. These were decided with the scouting lead in 
 - **Reloading the schedule is safe**: it never deletes scouting data, and matches added by hand (replays) survive a reload.
 
 ## Pre-scouting
+- **A new event clears the old one, with a question** (decided December 29, 2026). Many people set up their own phones and viewer hubs and won't know to clear last event's data, so taking in another event (a phone scanning its schedule or team list code, a hub connecting to its sheet or loading its event code from TBA) asks to clear the old event first. Codes and sheets carry the event key, so the app can tell. A schedule pasted with no event code doesn't count. A brand-new sheet has no event yet, so a hub that set up the event first and then connects keeps its data. Scanned codes carry the phone's event so a hub can refuse another event's data; backups and the sheet check it as well.
+- **Send to hub shares the phone's backup through the share menu** (decided December 29, 2026). Quick Share needs no internet and no file hunting; the file goes as `.txt` because Android's share menu refuses `.json`. QR codes stay the way to send answers and matches; the shared file is for photos or a lot at once. Phones uploading to the cloud directly (answers to the sheet, photos to a Drive folder) was considered and left for later: it means phones writing to the sheet and a script with Drive access.
 - **Robot photos travel in backup files, not QR codes.** One photo would take dozens of QR codes. A phone's backup file, sent to the hub by cable, Google Drive, Nearby Share or AirDrop, carries its photos. Photos can also be taken directly on the hub's team page. (Decided December 22, 2026.)
 
 ## Tabletop scouting (from TBA)
