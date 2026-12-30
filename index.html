@@ -267,6 +267,7 @@ dl.pre{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0 
       <p class="mute" style="margin-top:0">One QR code holds many teams. The hub scans it on its Scan tab, the same as match codes.</p>
       <button class="go wide" id="preQrBtn">Show QR code</button>
       <label class="chk" style="font-size:16px"><input type="checkbox" id="preQrAll"> Include teams already sent</label>
+      <div id="preUp"></div>
       <p class="mute" style="margin:10px 0 0">Scout password is set on this phone. <button class="linkb spwChange">Change it</button></p>
     </div>
   </div>
@@ -283,7 +284,7 @@ dl.pre{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0 
   <div class="card" id="preHead"></div>
   <div class="grid2" id="preForm"></div>
   <div class="card"><h3 style="margin-top:0">Robot photos</h3><div id="prePhotos"></div>
-    <p class="mute" style="margin-bottom:0">Photos are too big for QR codes. They go to the hub in this phone's backup file: <button class="linkb" data-share-bak>Send to hub</button> (also at the bottom of the Pre screen) opens the share menu; pick Quick Share to the hub tablet, Google Drive or Messages. On the hub: <b>Data → Load backup file</b>.</p></div>
+    <p class="mute" style="margin-bottom:0">Photos are too big for QR codes. <button class="linkb" data-share-bak>Send to hub</button> (also at the bottom of the Pre screen) uploads them to the team sheet with internet, or shares this phone's backup file (Quick Share, AirDrop, Messages) for the hub's <b>Data → Load backup file</b>.</p></div>
   <button class="go wide" id="preDone">Done</button>
 </section>
 
@@ -669,6 +670,12 @@ const K_PRE_P = 'scout.' + GAME.id + '.prePhone', K_PRE_H = 'scout.' + GAME.id +
 let phone = load(K_PHONE, {}), hub = load(K_HUB, {}), settings = load(K_SET, {scout:'', qrSize:900, dropWorst:false});
 /* pre-scouting, one record per team: {team, ts, scout, v:{...}, sent} */
 let preP = load(K_PRE_P, {}), preHub = load(K_PRE_H, {});
+/* claims: which pre-scouter is on which team, from the sheet's Claims tab (read through this device's hub side, which
+   any password can connect), and this phone's own claims as it makes them. {ev, m: {team: {team, by, at, rel}}}.
+   A claim lapses after CLAIM_HOURS, so a forgotten one frees the team. */
+const K_CLAIMS = 'scout.claims', CLAIM_HOURS = 3;
+let claims = load(K_CLAIMS, {ev:'', m:{}});
+const saveClaims = () => localStorage.setItem(K_CLAIMS, JSON.stringify(claims));
 /* schedule: hub keeps {event, rows:[[match, R1, R2, R3, B1, B2, B3], ...]};
    phone keeps {event, rows:{match: [R1..B3]}} (0 where it only has another station's code) */
 const K_SCHED = 'scout.schedule';
@@ -720,6 +727,10 @@ function score(r) {
    Codes from before this change used line breaks; readers accept both. */
 const clean = s => String(s || '').replace(/[\r\n|~]/g, ' ').trim();
 const SEP = '~';
+// short fingerprint of a text (djb2 and its length): what was sent or loaded already
+const hsh = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36) + s.length.toString(36); };
+// a record as the sheet stores it (without this device's own sent/got marks)
+const recBody = r => { const {got, sent, copy, from, ...b} = r; return JSON.stringify(b); };
 const codeLines = text => String(text).trim().replace(/\r\n?/g, '\n').split(/[\n~]/).map(l => l.trim()).filter(Boolean);
 /* Check value on phone-to-hub codes: a last line #<CRC-32 in base 36> of the lines before it.
    A barcode scanner types the code like a keyboard and can drop or change a character; the hub then
@@ -1094,6 +1105,7 @@ $('useHubSched').addEventListener('click', () => {
 $('schedDone').addEventListener('click', () => { $('matchNo').value = ''; $('teamNo').value = ''; go('home'); });
 let switching = false; // a clear-the-old-event question is open
 function phoneSched(text, how) {
+  if (/[#&]up=|#view=/.test(text) && upSet(text)) { $('pLog').insertAdjacentHTML('afterbegin', `<div style="padding:4px 0"><span class="tag ok">${how}</span> Team sheet set: Send to hub can upload.</div>`); return true; }
   let h = []; try { h = (codeLines(text)[0] || '').split('|'); } catch {}
   if (switching) return true;
   if ((h[0] === 'SCHED1' || h[0] === 'TEAMS1') && needsSwitch('phone', h[1])) {
@@ -1178,6 +1190,9 @@ function bindForm(box, getRec, changed) {
   box.addEventListener('input', e => { const id = e.target.dataset.f; if (!id || e.target.type === 'checkbox') return; const r = getRec(); if (r) { r.v[id] = e.target.value; changed(r); } });
   box.addEventListener('change', e => { const id = e.target.dataset.f; if (!id || e.target.type !== 'checkbox') return; const r = getRec(); if (r) { r.v[id] = e.target.checked ? 1 : 0; changed(r); } });
 }
+// the sheet's Pre-scouting columns, the same from a hub and from a phone's upload (the sheet refuses a mismatch)
+const preHead = () => ['updated','team','name','scout', ...GAME.pre.fields.map(f => f.id)];
+const preRow = (r, name) => [localStamp(r.ts * 60000), r.team, name || '', r.scout || '', ...GAME.pre.fields.map(f => preTxt(f, r.v[f.id]))];
 // readable value of a pre-scouting field ('' when blank)
 function preTxt(f, x) {
   if (f.type === 'choice') return (f.opts.find(o => o[0] === x) || ['', ''])[1];
@@ -1194,9 +1209,11 @@ function renderPreHome() {
   const rows = Object.values(preP).sort((a, b) => a.team - b.team), fresh = rows.filter(r => !r.sent).length;
   $('preCount').textContent = rows.length ? `(${rows.length})` : '';
   $('preQrBtn').textContent = fresh ? `Show QR code (${fresh} new)` : 'Show QR code';
+  { const w = upWaiting(), n = w.pre.length + w.ph.length; // with the team sheet set: upload answers and photos over the internet
+    $('preUp').innerHTML = sheetUrl() ? `<p class="mute" style="margin:12px 0 6px">Or with internet, upload answers and photos straight to the team sheet:</p><button class="wide" data-share-bak>Upload to team sheet${n ? ` (${w.pre.length} team${w.pre.length === 1 ? '' : 's'}, ${w.ph.length} photo${w.ph.length === 1 ? '' : 's'})` : ''}</button>` : ''; }
   $('preList').innerHTML = rows.length ? rows.map(r => `<div class="item"><span class="dot"></span>
     <div class="t" data-pt="${r.team}"><b>Team ${r.team}${phoneName(r.team) ? ' · ' + esc(phoneName(r.team)) : ''}</b><span class="mute">${preFilled(r)} of ${P.length} filled in${(n => n ? ` · ${n} photo${n === 1 ? '' : 's'}` : '')(PH.list('phone', r.team).length)}${r.v.drive ? ' · ' + esc(preTxt(P.find(f => f.id === 'drive'), r.v.drive)) : ''}</span></div>
-    <span class="tag ${r.sent ? 'ok' : ''}">${r.sent ? 'sent' : 'new'}</span>
+    <span class="tag ${r.sent ? 'ok' : ''}">${r.copy ? 'copy' : r.sent ? 'sent' : 'new'}</span>
     <button data-pdel="${r.team}" aria-label="Delete team ${r.team}">&times;</button></div>`).join('')
     : '<p class="mute">No teams yet.</p>';
   // teams on the phone's schedule that nobody has pre-scouted on this phone yet
@@ -1207,11 +1224,70 @@ function renderPreHome() {
   { const H = teamsDB.hub, same = H && TL && TL.event === H.event && TL.list.length === H.list.length;
     $('preUseHub').classList.toggle('hide', !H?.list?.length || !!same);
     if (H?.list?.length) $('preUseHub').textContent = `Use this device's hub team list (${H.event}, ${H.list.length} teams)`; }
-  $('preTodo').innerHTML = todo.length ? `<p class="mute" style="margin:12px 0 0">Teams at ${esc(ev)} not pre-scouted on this phone (${todo.length} of ${all.size}):</p><div class="pills">${todo.map(t => `<button data-pt="${t}">${t}${phoneName(t) ? ` <span class="mute" style="font-weight:400">${esc(phoneName(t).slice(0, 16))}</span>` : ''}</button>`).join('')}</div>`
-    : all.size ? `<p class="mute" style="margin:12px 0 0">All ${all.size} teams at ${esc(ev)} are pre-scouted on this phone.</p>` : '';
+  $('preTodo').innerHTML = all.size ? preChecklist([...all].sort((a, b) => a - b), ev) : '';
 }
+/* The pre-scout checklist: every team at the event, with what this phone and the team sheet know. Other scouts' work
+   and claims come through this device's hub side (connected to the sheet with any password, read-only is fine). */
+const hm = ms => new Date(ms).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+function claimOf(t) {
+  const c = claims.m[t], ev = phoneEv();
+  return !c || c.rel || Date.now() - c.at > CLAIM_HOURS * 3600000 || (claims.ev && ev && claims.ev !== ev) ? null : c;
+}
+function preStatus(t) {
+  const mine = preP[t], theirs = preHub[t], c = claimOf(t), me = clean(settings.scout).toLowerCase();
+  const own = mine && !mine.copy;
+  if (own && mine.sent) return {k:'done', mine:1, txt:mine.from ? `Done: ${mine.scout}` : 'Done by you'};
+  if (theirs && !own) return {k:'done', view:1, txt:`Done: ${theirs.scout || 'a scout'}, ${hm(theirs.ts * 60000)}`};
+  if (own) return {k:'here', mine:1, txt:mine.from ? `Added to ${mine.from}'s, not sent yet` : 'On this phone, not sent yet'};
+  if (c) return clean(c.by).toLowerCase() === me ? {k:'me', mine:1, txt:`You claimed it at ${hm(c.at)}`} : {k:'taken', by:c.by, txt:`${c.by || 'A scout'} is on it (since ${hm(c.at)})`};
+  return {k:'left', txt:'Left'};
+}
+function preChecklist(teams, ev) {
+  const st = teams.map(t => [t, preStatus(t)]), n = k => st.filter(([, x]) => x.k === k).length, f = state.preF || 'left';
+  const shown = st.filter(([, x]) => f === 'all' || (f === 'mine' ? x.mine : ['left', 'me', 'here'].includes(x.k)));
+  const hc = hubCloud(), canClaim = !!(sheetUrl() && settings.scoutPw);
+  const note = hc?.url ? `Other scouts' work and claims come through this device's hub${hc.lastSync ? `, updated ${hm(hc.lastSync)}` : ''}. <button class="linkb" data-prefresh>Refresh</button>`
+    : `<b>To see what other scouts did and claimed,</b> connect this device's hub to the team sheet once with the read password: Hub → Data → Cloud sync.`;
+  const btn = (t, x) => !canClaim ? '' : x.k === 'left' ? `<button data-claim="${t}">Claim</button>` : x.k === 'me' ? `<button data-unclaim="${t}">Release</button>`
+    : x.k === 'taken' ? `<button data-claim="${t}" data-by="${esc(x.by || 'A scout')}">Take over</button>` : '';
+  const tag = x => x.k === 'done' ? '<span class="tag ok">done</span>' : x.k === 'here' ? '<span class="tag">not sent</span>' : '';
+  return `<h3 style="margin:18px 0 2px">Teams at ${esc(ev || 'this event')}</h3>
+    <p class="mute" style="margin:0 0 6px">${n('done')} done · ${n('me') + n('taken')} claimed · ${n('left')} left${n('here') ? ` · ${n('here')} on this phone not sent` : ''}</p>
+    <p class="mute" style="margin:0 0 6px">${note}</p>
+    <div class="pills">${[['left', 'To do'], ['mine', 'Mine'], ['all', 'All']].map(([k, l]) => `<button data-pf="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>
+    <div class="list">${shown.map(([t, x]) => `<div class="item"><span class="dot"></span><div class="t" ${x.view ? `data-pview="${t}"` : `data-pt="${t}"`}><b>Team ${t}${phoneName(t) || hubName(t) ? ' · ' + esc(phoneName(t) || hubName(t)) : ''}</b><span class="mute">${esc(x.txt)}</span></div>${tag(x)}${btn(t, x)}</div>`).join('')
+      || `<p class="mute">${f === 'left' ? 'Nothing left: every team is done or claimed.' : 'None yet.'}</p>`}</div>
+    ${canClaim ? '<p class="mute" style="margin:6px 0 0">Claim the teams in your stretch of the pits so other pre-scouters skip them. A claim lapses after ' + CLAIM_HOURS + ' hours.</p>' : ''}`;
+}
+// someone else's pre-scouting of a team, read-only (from this device's hub side)
+function preView(t) {
+  const r = preHub[t]; if (!r) { openPre(t); return; }
+  const nm = phoneName(t) || hubName(t), ph = PH.list('hub', t);
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card" style="max-height:88vh;overflow:auto"><h3 style="margin-top:0">Team ${t}${nm ? ' · ' + esc(nm) : ''}</h3>
+    <p class="mute" style="margin-top:0">Pre-scouted by ${esc(r.scout || 'a scout')}, ${esc(new Date(r.ts * 60000).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}))}</p>
+    <dl class="pre">${P.map(f => { const x = preTxt(f, r.v[f.id]); return x ? `<dt>${esc(f.label.replace(/ \(driver station view\)/, ''))}</dt><dd style="${f.type === 'text' ? 'font-weight:400' : ''}">${esc(x)}</dd>` : ''; }).join('') || '<dd class="mute">No answers filled in.</dd>'}</dl>
+    ${ph.length ? `<div class="photos">${ph.map(p => `<figure><img src="${p.data}" alt="Team ${t} robot photo"></figure>`).join('')}</div>` : ''}
+    <p class="mute" style="margin:10px 0 0"><b>Add to it</b> opens these answers on your phone to fix or fill in. When you send it, the team's record is replaced by the combined one, credited to both of you.</p>
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button data-a="n">Close</button><button class="go" data-a="y">Add to it</button></div></div>`;
+  m.addEventListener('click', e => { const a = e.target.dataset.a; if (a || e.target === m) { m.remove(); if (a === 'y') openPre(t); } });
+  document.body.appendChild(m); m.querySelector('[data-a=n]').focus();
+}
+$('v-prehome').addEventListener('click', e => {
+  const f = e.target.closest('[data-pf]'), c = e.target.closest('[data-claim]'), u = e.target.closest('[data-unclaim]'), v = e.target.closest('[data-pview]'), r = e.target.closest('[data-prefresh]');
+  if (f) { state.preF = f.dataset.pf; renderPreHome(); }
+  if (c) { const t = +c.dataset.claim, run = () => claimTeam(t, false).catch(err => toast('Claim: ' + err.message)); c.dataset.by ? ask(`${c.dataset.by} claimed team ${t}. Take it over?`, 'Take over', run) : run(); }
+  if (u) claimTeam(+u.dataset.unclaim, true).catch(err => toast('Release: ' + err.message));
+  if (v) preView(+v.dataset.pview);
+  if (r) cloudSync(true);
+});
+/* Add to it: a team another scout pre-scouted starts from their answers (copy: 1, unchanged, so nothing to send). The first
+   change makes it this phone's record, credited to both ("Ben, Avery"); sent, it replaces the team's one record everywhere. */
+const mergeNames = (a, b) => { const out = []; [...String(a || '').split(/,\s*/), String(b || '')].map(x => x.trim()).filter(Boolean).forEach(x => { if (!out.some(y => y.toLowerCase() === x.toLowerCase())) out.push(x); }); return out.join(', '); };
 function openPre(t) {
-  if (!preP[t]) { preP[t] = {team:t, ts:nowTs(), v:blankV(P), scout:settings.scout, sent:false}; save(K_PRE_P, preP); }
+  const th = preHub[t], mine = preP[t];
+  if (th && (!mine || (mine.copy && th.ts > mine.ts))) { preP[t] = {team:t, ts:th.ts, v:{...blankV(P), ...th.v}, scout:th.scout || '', from:th.scout || '', sent:true, copy:1}; save(K_PRE_P, preP); }
+  else if (!mine) { preP[t] = {team:t, ts:nowTs(), v:blankV(P), scout:settings.scout, sent:false}; save(K_PRE_P, preP); }
   state.edit = t; $('preTeam').value = ''; go('entry');
 }
 function renderPreEntry() { const r = preP[state.edit]; if (!r) { go('home'); return; } $('preHead').innerHTML = preHeadHtml(state.edit); fillForm($('preForm'), r); renderPhotoSpots(); }
@@ -1235,7 +1311,7 @@ function preHeadHtml(t) {
 }
 $('preGetTeams').addEventListener('click', () => { $('pLog').innerHTML = ''; go('sched'); });
 $('preUseHub').addEventListener('click', () => { hubTeamsToPhone(); save(K_TEAMS, teamsDB); toast(`${teamsDB.phone.event}: ${teamsDB.phone.list.length} teams on the scout side`); renderPreHome(); });
-bindForm($('preForm'), () => preP[state.edit], r => { r.ts = nowTs(); r.sent = false; r.scout = settings.scout || r.scout; save(K_PRE_P, preP); });
+bindForm($('preForm'), () => preP[state.edit], r => { r.ts = nowTs(); r.sent = false; r.scout = r.from ? mergeNames(r.from, settings.scout) : settings.scout || r.scout; delete r.copy; save(K_PRE_P, preP); });
 $('preScout').addEventListener('input', e => { settings.scout = e.target.value; save(K_SET, settings); });
 $('preOpen').addEventListener('click', () => {
   const t = parseInt($('preTeam').value, 10), err = $('preErr');
@@ -1645,7 +1721,9 @@ function joinUrl() {
   const h = location.hostname, own = /^https?:$/.test(location.protocol) && h && !/claude|localhost|127\.0\.0\.1|usercontent/.test(h);
   return (own ? location.origin + location.pathname : APP_URL) + '#scout';
 }
-function renderJoin() { const u = joinUrl(); $('joinBox').innerHTML = qrSvg(u); $('joinUrl').textContent = u.replace(/^https:\/\//, '').replace(/#scout$/, ''); }
+// with the hub on the team's sheet, the join link also carries the sheet link (never a password), so phones can upload
+const joinLink = () => joinUrl() + (cloud.url ? '&up=' + btoa(cloud.url).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : '');
+function renderJoin() { const u = joinLink(); $('joinBox').innerHTML = qrSvg(u); $('joinUrl').textContent = joinUrl().replace(/^https:\/\//, '').replace(/#scout$/, ''); }
 
 // event schedule
 $('pushSeg').innerHTML = `<button data-p="T">Team list</button><button data-p="ALL">Whole schedule</button>` + STS.map((s, i) => `<button data-p="${i}" data-c="${stnColor(i)}" aria-label="Only ${STN[i]}">${s}</button>`).join('');
@@ -2631,6 +2709,85 @@ async function shareBackup(kind) {
   catch (e) { if (e.name === 'AbortError') return; throw e; }
   settings['bak_' + kind] = Date.now(); save(K_SET, settings); renderBak(); toast('Sent. On the hub: Data → Load backup file');
 }
+/* Upload (phones with internet): pre-scouting answers and robot photos go straight to the team's sheet, through the
+   same script hubs use, and every hub gets them at its next sync. No account: the upload is signed with the scout
+   password (SHA-256 of "<password>~<upload>"), which never leaves the phone; the sheet checks the event and the app
+   version (its columns). Matches don't upload: they go by QR code, scanned by the lead scout. The phone gets the
+   sheet link (settings.upUrl) from the hub's Join code or the viewer link. Only what changed since the last upload
+   goes (K_UP: pre-scouting hashes and photo keys); Start a new event forgets it. */
+const K_UP = 'scout.up';
+let upDone = load(K_UP, {u:'', pre:{}, ph:{}});
+const hubCloud = () => { try { return cloud; } catch { return null; } };
+const sheetUrl = () => settings.upUrl || hubCloud()?.url || '';
+const upUrlOk = u => /^https:\/\/script\.google(usercontent)?\.com\/\S+$/.test(u || '');
+function upSet(text, quiet) {
+  let u = ''; const m = /[#&]up=([A-Za-z0-9_-]+)/.exec(text || ''), v = viewerParse(text);
+  try { u = m ? atob(m[1].replace(/-/g, '+').replace(/_/g, '/')) : v ? v.u : String(text || '').trim(); } catch {}
+  if (!upUrlOk(u)) { if (!quiet) toast('That isn\'t the team sheet\'s link. Scan the Join code on the lead scout\'s hub.'); return false; }
+  settings.upUrl = u; save(K_SET, settings); renderBak(); if (!quiet) toast('Team sheet set: Send to hub can upload'); return true;
+}
+const upWaiting = () => { const same = upDone.u === sheetUrl();
+  return {pre: Object.entries(preP).filter(([t, r]) => !r.copy && (!same || upDone.pre[t] !== hsh(recBody(r)))), ph: PH.all('phone').filter(p => !same || !upDone.ph[p.team + '.' + p.id])}; };
+const UP_MAX = 900000; // characters per upload request
+async function phoneUpload() {
+  const ev = phoneEv(), pw = String(settings.scoutPw || '').trim().toLowerCase();
+  if (!realEv(ev)) throw new Error('This phone has no event yet. Scan the schedule or team list from the hub first.');
+  if (!pw) throw new Error('Enter the scout password first.');
+  if (navigator.onLine === false) throw new Error('No internet. Use Share file instead (Quick Share or AirDrop to the hub).');
+  const url = sheetUrl(); if (!url) throw new Error('This phone doesn\'t have the team sheet yet. Scan the Join code on the lead scout\'s hub.');
+  if (upDone.u !== url) upDone = {u: url, pre: {}, ph: {}};
+  const w = upWaiting(), head = preHead();
+  if (!w.pre.length && !w.ph.length) { toast('Nothing new: the sheet has everything from this phone'); return; }
+  const pre = w.pre.map(([t, r]) => ({key: t, ts: r.ts, row: preRow(r, phoneName(t)), data: recBody(r)}));
+  const parts = [{pre, photos: []}]; let size = JSON.stringify(pre).length;
+  for (const p of w.ph) { if (size + p.data.length > UP_MAX && parts.at(-1).photos.length + parts.at(-1).pre.length) { parts.push({pre: [], photos: []}); size = 0; } parts.at(-1).photos.push(p); size += p.data.length; }
+  let nPre = 0, nPh = 0;
+  for (let i = 0; i < parts.length; i++) {
+    toast(`Uploading${parts.length > 1 ? ` (${i + 1} of ${parts.length})` : ''}…`);
+    const x = parts[i], data = JSON.stringify({event: ev, scout: settings.scout || '', game: GAME.id, at: Date.now(), head, pre: x.pre,
+      photos: x.photos.map(p => ({team: p.team, id: p.id, ts: p.ts, by: p.by, data: p.data}))});
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 60000); let j;
+    try { const r = await fetch(url, {method: 'POST', body: JSON.stringify({op: 'scoutPut', data, sig: sha256(pw + SEP + data)}), signal: ctl.signal}); j = await r.json(); }
+    catch (e) { throw new Error(e.name === 'AbortError' ? 'The sheet took too long to answer. Try again.' : 'Could not reach the team sheet (no signal?). Try again, or use Share file.'); }
+    finally { clearTimeout(tm); }
+    if (!j.ok) throw new Error(j.error === 'Unknown request' || j.code === 'pw' ? 'The team sheet\'s script is older and can\'t take uploads yet. Use Share file, and tell the lead scout.' : j.error || 'The sheet refused the upload');
+    x.pre.forEach(r => { upDone.pre[r.key] = hsh(r.data); if (preP[r.key]) preP[r.key].sent = true; }); x.photos.forEach(p => upDone.ph[p.team + '.' + p.id] = 1);
+    nPre += x.pre.length; nPh += x.photos.length; save(K_UP, upDone); save(K_PRE_P, preP);
+  }
+  renderBak(); show(); try { if (hubCloud()?.url) cloudSync(false); } catch {} // this device's hub side shows them as done right away
+  toast(`Uploaded ${nPre} team${nPre === 1 ? '' : 's'} and ${nPh} photo${nPh === 1 ? '' : 's'}. Hubs get them at their next sync.`);
+}
+// a small signed request from this phone to the team sheet (same signing as an upload)
+async function scoutCall(op, payload) {
+  const url = sheetUrl(), pw = String(settings.scoutPw || '').trim().toLowerCase(), ev = phoneEv();
+  if (!url) throw new Error('This phone doesn\'t have the team sheet yet. Scan the Join code on the lead scout\'s hub.');
+  if (!realEv(ev)) throw new Error('This phone has no event yet. Get the team list from the hub first.');
+  if (!pw) throw new Error('Enter the scout password first.');
+  if (navigator.onLine === false) throw new Error('No internet right now.');
+  const data = JSON.stringify({event: ev, scout: settings.scout || '', game: GAME.id, at: Date.now(), ...payload});
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000); let j;
+  try { const r = await fetch(url, {method: 'POST', body: JSON.stringify({op, data, sig: sha256(pw + SEP + data)}), signal: ctl.signal}); j = await r.json(); }
+  catch (e) { throw new Error(e.name === 'AbortError' ? 'The sheet took too long to answer. Try again.' : 'Could not reach the team sheet (no signal?). Try again.'); }
+  finally { clearTimeout(tm); }
+  if (!j.ok) throw new Error(j.error === 'Unknown request' || j.code === 'pw' ? 'The team sheet\'s script is older and can\'t do this yet. Tell the lead scout.' : j.error || 'The sheet refused');
+  return j;
+}
+async function claimTeam(t, rel) {
+  if (!clean(settings.scout)) { toast('Type your scout name first'); $('preScout')?.focus(); return; }
+  const j = await scoutCall('scoutClaim', {team: t, rel: rel ? 1 : 0});
+  claims.m[t] = {team: t, by: settings.scout, at: j.at || Date.now(), rel: rel ? 1 : 0}; claims.ev = phoneEv(); saveClaims(); renderPreHome();
+  toast(rel ? `Released team ${t}` : `Claimed team ${t}: other pre-scouters see you're on it`);
+}
+// Send to hub: upload when this phone has the team sheet and internet, else (or by choice) share the backup file
+function sendToHub() {
+  const err = e => toast('Send: ' + e.message);
+  if (!sheetUrl()) return shareBackup('phone').catch(err);
+  const w = upWaiting();
+  if (!w.pre.length && !w.ph.length) return ask('Everything on this phone is on the team sheet already. Matches go by QR code.', 'OK', () => {}, 'Share file anyway', () => shareBackup('phone').catch(err));
+  const what = `${w.pre.length} pre-scouted team${w.pre.length === 1 ? '' : 's'} and ${w.ph.length} photo${w.ph.length === 1 ? '' : 's'}`;
+  ask(`Upload ${what} to the team sheet? Uses internet; hubs get them at their next sync. Matches still go by QR code. With no signal, share the backup file instead (Quick Share or AirDrop to the hub).`,
+    'Upload', () => phoneUpload().catch(err), 'Share file', () => shareBackup('phone').catch(err));
+}
 function saveBackup(kind) {
   const t = new Date(), stamp = `${t.getFullYear()}${n2(t.getMonth() + 1)}${n2(t.getDate())}-${n2(t.getHours())}${n2(t.getMinutes())}`;
   const who = kind === 'hub' ? clean(sched.hub?.event || teamsDB.hub?.event || 'hub') : 'phone-' + (clean(settings.scout).replace(/\W+/g, '') || 'scout');
@@ -2677,6 +2834,11 @@ onSave = k => { if (HUB_KEYS.includes(k)) AUTO.dirty('hub'); if (PHONE_KEYS.incl
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') AUTO.flush(); });
 
 const when = ms => new Date(ms).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'});
+function upCardHtml() {
+  if (!sheetUrl()) return `<p class="mute" style="margin:0 0 8px"><b>Upload with internet:</b> scan the Join code on the lead scout's hub (with <b>Get schedule from hub</b>, or the phone's camera), and Send to hub can upload pre-scouting and photos straight to the team sheet. <button class="linkb" data-upset>Paste the link instead</button></p>`;
+  const w = upWaiting(), n = w.pre.length + w.ph.length;
+  return `<p style="margin:0 0 8px"><span class="tag ok">Team sheet set</span> Send to hub can upload. ${n ? `<b>${w.pre.length}</b> team${w.pre.length === 1 ? '' : 's'} and <b>${w.ph.length}</b> photo${w.ph.length === 1 ? '' : 's'} not uploaded yet.` : 'Everything is uploaded.'} <button class="linkb" data-upset>Change</button></p>`;
+}
 function bakCardHtml(kind) {
   const hubK = kind === 'hub', s = AUTO.state(kind), last = settings['bak_' + kind], au = settings['auto_' + kind];
   const auto = !AUTO.ok ? `<p class="mute" style="margin:0 0 8px">Automatic backup to a file isn't available in this browser (it works in Chrome on Chromebooks and computers). Save a backup file ${hubK ? 'after each round of scanning' : 'now and then'}.</p>`
@@ -2687,8 +2849,8 @@ function bakCardHtml(kind) {
   const btns = [...(!hubK ? [`<button class="go" data-bak="share">Send to hub</button>`] : []), `<button class="${hubK ? 'go' : ''}" data-bak="save">Save backup file</button>`, `<button data-bak="load">Load backup file</button>`,
     ...(!AUTO.ok ? [] : s === 'on' ? [`<button data-bak="stop">Turn off auto-backup</button>`] : s === 'paused' ? [`<button class="go" data-bak="resume">Resume auto-backup</button>`, `<button data-bak="stop">Turn off</button>`] : [`<button data-bak="auto">${s === 'error' ? 'Choose the file again' : 'Turn on auto-backup'}</button>`])];
   return `<h2>Backup</h2><p class="mute" style="margin-top:0">${hubK ? 'Everything on this hub lives in this browser. Clearing browser data, or a lost or broken tablet, loses it. A backup file also moves everything to a new hub.'
-      : 'Saves every match, pre-scouted team and robot photo on this phone to a file, in case the browser data is cleared or to move to another phone. <b>Send to hub</b> opens the share menu with it (Quick Share to the hub tablet, Google Drive, Messages): that is how photos get to the hub. The hub loads it with <b>Data → Load backup file</b>.'}</p>
-    ${auto}<p style="margin:0 0 8px">${last ? `Last backup file saved <b>${when(last)}</b>.` : hubK && unbacked() ? '<span class="tag">No backup file saved from this hub yet</span>' : ''}</p>
+      : 'Saves every match, pre-scouted team and robot photo on this phone to a file, in case the browser data is cleared or to move to another phone. <b>Send to hub</b> gets pre-scouting and photos to the hub: with internet and the team sheet set, it uploads them; otherwise it shares this file (Quick Share to an Android hub, AirDrop to an iPad, or Messages), and the hub loads it with <b>Data → Load backup file</b>.'}</p>
+    ${!hubK ? upCardHtml() : ''}${auto}<p style="margin:0 0 8px">${last ? `Last backup file saved <b>${when(last)}</b>.` : hubK && unbacked() ? '<span class="tag">No backup file saved from this hub yet</span>' : ''}</p>
     <div class="row">${btns.join('')}</div>
     ${hubK ? `<p class="mute" style="margin:8px 0 0">Load backup file can take several files at once: pick every scout's Send to hub file from Downloads. Afterwards, clear that folder in the Files app; the hub remembers what it loaded.</p>` : ''}
     ${hubK && bakLog.length ? `<h3 style="margin-top:18px">Backups loaded (${bakLog.length})</h3><div style="max-height:260px;overflow:auto">${bakLog.slice(0, 60).map(x => `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${esc(x.kind === 'phone' ? x.scout || 'a scout' : 'Hub backup')}</b>: ${esc(addedText(x))}<br><span class="mute">saved ${esc(when(Date.parse(x.saved)))} · loaded ${esc(when(x.at))}</span></div>`).join('')}</div>` : ''}
@@ -2724,8 +2886,8 @@ function clearEvent(kind, o = {}) {
     save(K_HUB, hub); save(K_PRE_H, preHub); save(K_PICK, picks); save(K_ROSTER, roster);
     cloud.sent = {}; cloud.metaAt = {}; cloud.lastSync = 0; cloud.phDel = {}; saveCloud(); // the emptied pick list and rotation are not changes to share
     bakLog = []; save(K_BAKLOG, bakLog);
-  } else { phone = {}; preP = {}; sched.phone = null; teamsDB.phone = null; save(K_PHONE, phone); save(K_PRE_P, preP); }
-  save(K_SCHED, sched); save(K_TEAMS, teamsDB); save(K_SET, settings); PH.clear(kind).catch(() => {});
+  } else { phone = {}; preP = {}; sched.phone = null; teamsDB.phone = null; save(K_PHONE, phone); save(K_PRE_P, preP); upDone = {u:'', pre:{}, ph:{}}; save(K_UP, upDone); }
+  save(K_SCHED, sched); save(K_TEAMS, teamsDB); save(K_SET, settings); PH.clear(kind).catch(() => {}); claims = {ev:'', m:{}}; saveClaims();
   if (kind === 'hub') { state.tab = state.tab || 'event'; renderHub(); renderCloud(); } else show();
   renderBak();
 }
@@ -2761,13 +2923,14 @@ function confirmSwitch(kind, newEv, how, o = {}) {
   });
 }
 let bakKind = 'hub';
-document.addEventListener('click', e => { if (e.target.closest('[data-share-bak]')) shareBackup('phone').catch(err => toast('Send: ' + err.message)); });
+document.addEventListener('click', e => { if (e.target.closest('[data-share-bak]')) sendToHub(); });
+document.addEventListener('click', e => { if (e.target.closest('[data-upset]')) { const v = prompt('Paste the team sheet link (the viewer link from the event page works too):', settings.upUrl || ''); if (v != null) { if (v.trim()) upSet(v); else { settings.upUrl = ''; save(K_SET, settings); renderBak(); } } } });
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-bak]'); if (!b) return;
   const kind = b.closest('.bak').dataset.kind, a = b.dataset.bak;
   try {
     if (a === 'save') saveBackup(kind);
-    if (a === 'share') await shareBackup(kind);
+    if (a === 'share') sendToHub();
     if (a === 'load') { bakKind = kind; $('bakFile').multiple = kind === 'hub'; $('bakFile').click(); }
     if (a === 'auto') await AUTO.choose(kind);
     if (a === 'resume') await AUTO.resume(kind);
@@ -2994,10 +3157,10 @@ $('fsBtn').addEventListener('click', () => {
 });
 addEventListener('pointerup', e => { if (settings.full && !e.target.closest('#fsBtn')) enterFull(); }, true);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake = null; });
-let pendingView = ''; // a viewer link (#view=...) opened the app: connected once cloud sync is set up below
+let pendingView = '', pendingUp = ''; // a viewer link (#view=...) opened the app: connected once cloud sync is set up below; &up=: the phone's upload link
 function start(d) {
   if (d && d.mode) Object.assign(state, d);
-  const h = location.hash.slice(1);
+  const h = location.hash.slice(1), um = /[&?]up=([A-Za-z0-9_-]+)/.exec(h); if (um) pendingUp = um[1];
   if (h.startsWith('view=')) { pendingView = h.slice(5); state.mode = 'hub'; } // viewerJoin opens the Data tab later: cloud sync isn't set up yet here
   else if (h === 'hub') state.mode = 'hub'; else if (h.startsWith('scout')) state.mode = 'scout'; else if (h.startsWith('pre')) state.mode = 'pre'; else if (settings.mode) state.mode = settings.mode;
   settings.mode = state.mode; save(K_SET, settings);
@@ -3024,8 +3187,6 @@ window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude
 const K_CLOUD = 'scout.cloud';
 let cloud = load(K_CLOUD, {url:'', pw:'', auto:true, sent:{}}); cloud.metaAt ||= {};
 const saveCloud = () => localStorage.setItem(K_CLOUD, JSON.stringify(cloud)); // not through save(): no backup rewrite
-const hsh = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36) + s.length.toString(36); };
-const recBody = r => { const {got, sent, ...b} = r; return JSON.stringify(b); };
 /* the schedule and team list carry `at`, the time they last changed on any hub, so the newest copy wins */
 /* the pick list (this event's tags, Picked marks and notes) and the scout rotation (with our team number) travel
    as one item each, the whole thing: the newest change wins, so one lead scout edits them at a time.
@@ -3082,8 +3243,7 @@ async function cloudSync(manual) {
     const tables = [
       {name:'Matches', head:['updated','match','team','color','scout', ...F.map(f => f.id), 'total_pts', 'comment'], items:c.m.filter(isPending),
         row: it => [stamp(it.r.ts * 60000), it.r.match, it.r.team, it.r.color || '', it.r.scout || '', ...F.map(f => it.r.v[f.id] ?? ''), score(it.r).total, it.r.comment || '']},
-      {name:'Pre-scouting', head:['updated','team','name','scout', ...P.map(f => f.id)], items:c.p.filter(isPending),
-        row: it => [stamp(it.r.ts * 60000), it.r.team, hubName(it.r.team), it.r.scout || '', ...P.map(f => preTxt(f, it.r.v[f.id]))]},
+      {name:'Pre-scouting', head:preHead(), items:c.p.filter(isPending), row: it => preRow(it.r, hubName(it.r.team))},
       {name:'Event', head:['updated','what'], items:c.e.filter(isPending),
         row: it => { const o = JSON.parse(it.data); return [it.ts ? stamp(it.ts) : '', it.key === 'sched' ? `Schedule for ${o.event}: ${o.rows.length} matches` : it.key === 'event' ? `Event: ${o.name} (${o.key}), ${o.start} to ${o.end}`
           : it.key === 'picks' ? `Pick list for ${o.ev}: ${Object.keys(o.tags || {}).length} teams` : it.key === 'roster' ? `Scout rotation: ${(o.names || []).length} scouts, ${(o.shifts || []).length} shifts${o.ourTeam ? ', our team ' + o.ourTeam : ''}` : `Team list for ${o.event}: ${o.list.length} teams`]; }},
@@ -3121,12 +3281,14 @@ async function cloudSync(manual) {
       if (!mine || r.at > mine.at || (ro && JSON.stringify(mine) !== s.data)) { tt.teams[s.key] = r; if (!tt.ev) { tt.ev = sched.hub?.event || teamsDB.hub?.event || ''; tt.y = r.y; } tt.at = Math.max(tt.at || 0, r.at); chT = true; got++; }
       if (JSON.stringify(tt.teams[s.key]) === s.data) cloud.sent[id] = hsh(s.data); });
     cloudApplying = true; if (chM) save(K_HUB, hub); if (chP) save(K_PRE_H, preHub); if (chT) save(K_TT, tt); cloudApplying = false;
+    if ('Claims' in T) { const m = {}; T.Claims.forEach(s => { try { m[s.key] = JSON.parse(s.data); } catch {} }); claims = {ev: cloud.event || claims.ev, m}; saveClaims(); }
     // 3. robot photos, through a Drive folder next to the sheet
     cloud.phOld = !('Photos' in T);
     if (!cloud.phOld) { const ph = await photoSync(T.Photos); sent += ph.sent; got += ph.got; }
     cloud.lastSync = Date.now(); saveCloud();
     if (manual || got) toast(`Sync: sent ${sent}, got ${got}`);
     if (got && state.mode === 'hub' && state.tab !== 'scan') renderHub(); else renderHubCount();
+    if (state.mode === 'pre' && state.view === 'home') renderPreHome();
   } catch (e) { cloudErr = e.message; if (manual) toast('Sync: ' + e.message); }
   cloudBusy = false; renderCloud();
 }
@@ -3257,7 +3419,7 @@ function viewerJoin(code) {
 function evpRender() {
   const ev = hubEventKey(), i = evInfo && (!ev || evInfo.key === ev) ? evInfo : null, key = i?.key || ev || '';
   const name = i?.name || (key ? 'Event ' + key : 'Our next event'), place = i ? [i.venue, [i.city, i.state, i.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ') : '';
-  const join = joinUrl(), link = viewerLink();
+  const join = joinLink(), link = viewerLink();
   $('evpMsg').textContent = 'Print it (or save as PDF), or copy the text and post it on Band. No passwords are on it: share the read password separately.';
   $('evpSheet').innerHTML = `<div class="evh"><img src="falcon.png" alt=""><div><h1>${esc(name)}</h1>
       <p>${[i && evDates(i), place && esc(place), i?.week != null && 'Week ' + (i.week + 1)].filter(Boolean).join(' · ')}</p>
@@ -3328,7 +3490,7 @@ function applyLock() {
 { let queued = false; new MutationObserver(() => { if (queued) return; queued = true; queueMicrotask(() => { queued = false; applyLock(); }); }).observe($('v-hub'), {childList:true, subtree:true}); }
 applyLock();
 renderBak(); AUTO.init(); PH.init(); renderCloud();
-if (pendingView) viewerJoin(pendingView); setTimeout(() => tbaTick(false), 5000); if (cloud.url && cloud.auto) cloudSoon();
+if (pendingView) viewerJoin(pendingView); if (pendingUp) upSet('#up=' + pendingUp, true); setTimeout(() => tbaTick(false), 5000); if (cloud.url && cloud.auto) cloudSoon();
 // ask the browser not to clear this app's storage when the device runs low on space
 navigator.storage?.persist?.().catch(() => {});
 // offline support and installing as an app (only where the app runs from its own site)

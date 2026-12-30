@@ -22,7 +22,10 @@
    HUB_PASSWORD    for lead scouts and strategy leads: a hub connected with it can scan, edit and send changes here.
                    Uploads without it are refused, whatever app sends them.
    SCOUT_PASSWORD  every scout types it once on their phone (not case-sensitive). Phones mix it into their codes, and
-                   hubs refuse codes made without it. Hubs connected with the hub password get it from here. */
+                   hubs refuse codes made without it. Hubs connected with the hub password get it from here.
+                   Phones with internet can also upload pre-scouting and robot photos here (Send to hub > Upload)
+                   and claim teams to pre-scout (Claims tab), signed with it; the password itself is never sent.
+                   Match data still goes to a hub by QR code. */
 const READ_PASSWORD = 'change-me';
 const HUB_PASSWORD = 'change-me';
 const SCOUT_PASSWORD = 'change-me';
@@ -37,6 +40,11 @@ function doPost(e) {
   const pws = [READ_PASSWORD, HUB_PASSWORD, SCOUT_PASSWORD].map(p => String(p || '').trim());
   if (pws.some(p => !p || p === 'change-me')) return out({ok: false, error: 'Set the three passwords at the top of the script, then deploy a new version.'});
   if (new Set(pws.map(p => p.toLowerCase())).size < 3) return out({ok: false, error: 'The three passwords in the script must all be different.'});
+  if (q.op === 'scoutPut' || q.op === 'scoutClaim') { // from a phone: signed with the scout password instead of carrying a password
+    const lock = LockService.getScriptLock();
+    lock.waitLock(25000);
+    try { const ss = SpreadsheetApp.getActiveSpreadsheet(); return out(q.op === 'scoutPut' ? scoutPut(ss, q, pws[2]) : scoutClaim(ss, q, pws[2])); } finally { lock.releaseLock(); }
+  }
   const pw = String(q.pw || '').trim(), role = pw === pws[1] ? 'hub' : pw === pws[0] ? 'read' : '';
   if (!role) return out({ok: false, code: 'pw', error: 'Wrong password'});
   const lock = LockService.getScriptLock();
@@ -66,7 +74,7 @@ function doPost(e) {
     if (q.op === 'photoGet') { base.photos = photoGet(ss, q.keys || []); return out(base); }
     if (q.op === 'get') {
       const tables = {};
-      ['Matches', 'Pre-scouting', 'Event', 'Tabletop', 'Photos'].forEach(name => { tables[name] = get(ss, name); }); // an app that doesn't know a tab just ignores it
+      ['Matches', 'Pre-scouting', 'Event', 'Tabletop', 'Photos', 'Claims'].forEach(name => { tables[name] = get(ss, name); }); // an app that doesn't know a tab just ignores it
       base.tables = tables;
       return out(base);
     }
@@ -180,4 +188,45 @@ function photoGet(ss, keys) {
     try { outList.push({team: p.team, id: p.id, ts: p.ts, by: p.by, data: 'data:image/jpeg;base64,' + Utilities.base64Encode(DriveApp.getFileById(p.f).getBlob().getBytes())}); } catch (err) {}
   });
   return outList;
+}
+
+/* a phone's upload of pre-scouting and robot photos. q.data is the upload as text; q.sig is the SHA-256 (hex) of
+   "<scout password, lowercased>~<q.data>", so only phones with the scout password can add data, and the password
+   itself never travels. Refused for another event, and when the phone's app version doesn't match the sheet's columns. */
+// checks a phone's request: the scout password signature and the event. Gives {d, ev} or {err}.
+function scoutOpen(ss, q, spw) {
+  const data = String(q.data || ''), bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, spw.toLowerCase() + '~' + data, Utilities.Charset.UTF_8);
+  const want = bytes.map(b => ((b + 256) % 256).toString(16).padStart(2, '0')).join('');
+  if (String(q.sig || '') !== want) return {err: {ok: false, code: 'spw', error: 'Wrong scout password on this phone. Fix it (Change it, under Send to hub), then try again.'}};
+  let d; try { d = JSON.parse(data); } catch (err) { return {err: {ok: false, error: 'Bad request'}}; }
+  const ev = getEvent(ss), mine = String(d.event || '').toLowerCase();
+  if (!ev) return {err: {ok: false, error: 'The sheet has no event yet. A lead scout\'s hub sets it at its first sync; try again after that.'}};
+  if (mine !== ev) return {err: {ok: false, code: 'ev', error: 'This phone is on event ' + (mine || '(none)') + ', but the sheet is for ' + ev + '. Scan this event\'s schedule or team list from the hub first.'}};
+  return {d: d, ev: ev};
+}
+function scoutPut(ss, q, spw) {
+  const c = scoutOpen(ss, q, spw); if (c.err) return c.err;
+  const d = c.d, ev = c.ev, head = (d.head || []).map(String), pre = (d.pre || []).filter(r => /^\d+$/.test(String(r.key)) && Array.isArray(r.row) && r.data);
+  const saved = {event: ev};
+  if (pre.length) {
+    const sh = ss.getSheetByName('Pre-scouting');
+    if (sh && sh.getLastRow() > 0 && sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String).join('|') !== ['key'].concat(head, ['ts', 'data']).join('|')) {
+      return {ok: false, code: 'ver', error: 'This phone\'s app is a different version from the hubs\'. Close the app and open it again with internet, then upload again.'};
+    }
+    saved.pre = put(ss, {name: 'Pre-scouting', head: head, recs: pre});
+  }
+  saved.photos = photoPut(ss, d.photos || []);
+  return {ok: true, event: ev, saved: saved};
+}
+
+/* a phone claiming a team to pre-scout (or releasing it): one row per team on the Claims tab, the newest wins.
+   Every hub reads the tab, and pre-scouters see "Avery is on it" on their checklist. */
+function scoutClaim(ss, q, spw) {
+  const c = scoutOpen(ss, q, spw); if (c.err) return c.err;
+  const t = Number(c.d.team), by = String(c.d.scout || '').slice(0, 40), rel = c.d.rel ? 1 : 0, at = Date.now();
+  if (!(t > 0)) return {ok: false, error: 'Bad team number'};
+  put(ss, {name: 'Claims', head: ['updated', 'team', 'by', 'status'], recs: [{key: String(t), ts: Math.floor(at / 60000),
+    row: [Utilities.formatDate(new Date(at), ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd HH:mm'), t, by, rel ? 'released' : 'claimed'],
+    data: JSON.stringify({team: t, by: by, at: at, rel: rel})}]});
+  return {ok: true, event: c.ev, at: at};
 }
