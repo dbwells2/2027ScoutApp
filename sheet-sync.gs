@@ -2,12 +2,16 @@
    Paste this whole file into the sheet's Apps Script editor (Extensions > Apps Script), replacing what's there.
    1. Set the three passwords below (all different).
    2. Deploy > New deployment > type "Web app". Execute as: Me. Who has access: Anyone.
+      Google asks you to authorize the script: allow it. It needs this sheet and Google Drive (robot photos are
+      kept as picture files in a folder next to the sheet).
    3. Copy the Web app link (it ends in /exec) into the hub: Data tab > Cloud sync.
    After changing this file, deploy again with Deploy > Manage deployments > edit (pencil) > Version: New version,
    so the link stays the same.
 
    The sheet gets one tab per kind of data: Matches, Pre-scouting, Event (schedule, team list, event details, pick list and scout rotation)
    and Tabletop (each team's season from The Blue Alliance, one row per team).
+   Robot photos are picture files in a Drive folder next to the sheet ("<sheet name> photos"); the Photos tab lists them,
+   one row per photo, with a link to each. A deleted photo keeps its row (marked deleted) so every hub deletes it too.
    Each row is one record; the last two columns (ts, data) are what the app reads back, so leave them alone.
    You can sort or filter a copy, but don't edit or delete rows here: hubs would just put them back.
    One sheet holds one event. For the next event, make a copy of the empty sheet (or clear its tabs). */
@@ -54,9 +58,15 @@ function doPost(e) {
       base.saved = saved;
       return out(base);
     }
+    if (q.op === 'photoPut' || q.op === 'photoDel') {
+      if (role !== 'hub') return out({ok: false, code: 'ro', error: 'This password can only read. Sending changes needs the hub password.'});
+      base.saved = q.op === 'photoPut' ? photoPut(ss, q.photos || []) : photoDel(ss, q.keys || []);
+      return out(base);
+    }
+    if (q.op === 'photoGet') { base.photos = photoGet(ss, q.keys || []); return out(base); }
     if (q.op === 'get') {
       const tables = {};
-      ['Matches', 'Pre-scouting', 'Event', 'Tabletop'].forEach(name => { tables[name] = get(ss, name); }); // an app that doesn't know a tab just ignores it
+      ['Matches', 'Pre-scouting', 'Event', 'Tabletop', 'Photos'].forEach(name => { tables[name] = get(ss, name); }); // an app that doesn't know a tab just ignores it
       base.tables = tables;
       return out(base);
     }
@@ -123,4 +133,51 @@ function get(ss, name) {
   const w = sh.getLastColumn(), vals = sh.getRange(1, 1, sh.getLastRow(), w).getValues(), head = vals.shift().map(String);
   const k = head.indexOf('key'), ts = head.indexOf('ts'), d = head.indexOf('data');
   return vals.filter(r => r[k] !== '' && r[d] !== '').map(r => ({key: String(r[k]), ts: Number(r[ts]), data: String(r[d])}));
+}
+
+/* robot photos: picture files in a Drive folder next to the sheet, listed on the Photos tab.
+   A row's data is {team, id, ts, by, f: the file's id} or, once deleted, {team, id, del: 1}. */
+const PHOTO_HEAD = ['team', 'by', 'file'];
+function photoFolder(ss) {
+  const sh = ss.getSheetByName('Settings') || ss.insertSheet('Settings'), id = String(sh.getRange(2, 2).getValue() || '');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (err) {} }
+  const parents = DriveApp.getFileById(ss.getId()).getParents(), where = parents.hasNext() ? parents.next() : DriveApp.getRootFolder();
+  const f = where.createFolder(ss.getName() + ' photos');
+  sh.getRange(2, 1, 1, 2).setValues([['photos folder', f.getId()]]);
+  return f;
+}
+function photoRows(ss) {
+  const m = {};
+  get(ss, 'Photos').forEach(r => { try { m[r.key] = JSON.parse(r.data); } catch (err) {} });
+  return m;
+}
+function photoPut(ss, photos) {
+  const have = photoRows(ss), recs = []; let folder = null;
+  photos.forEach(p => {
+    const key = p.team + '.' + p.id, m = /^data:image\/\w+;base64,(.+)$/.exec(String(p.data || ''));
+    if (have[key] || !m || !(Number(p.team) > 0)) return; // already here (or deleted: a deletion wins)
+    folder = folder || photoFolder(ss);
+    const file = folder.createFile(Utilities.newBlob(Utilities.base64Decode(m[1]), 'image/jpeg', 'Team ' + p.team + ' ' + p.id + '.jpg'));
+    recs.push({key: key, ts: Number(p.ts) || 0, row: [Number(p.team), String(p.by || ''), file.getUrl()],
+      data: JSON.stringify({team: Number(p.team), id: String(p.id), ts: Number(p.ts) || 0, by: String(p.by || ''), f: file.getId()})});
+    have[key] = 1;
+  });
+  return recs.length ? put(ss, {name: 'Photos', head: PHOTO_HEAD, recs: recs}) : {added: 0, updated: 0, kept: 0};
+}
+function photoDel(ss, keys) {
+  const have = photoRows(ss), recs = [], now = Math.floor(Date.now() / 60000);
+  keys.forEach(key => {
+    const p = have[key]; if (!p || p.del) return;
+    try { DriveApp.getFileById(p.f).setTrashed(true); } catch (err) {}
+    recs.push({key: key, ts: Math.max(now, (Number(p.ts) || 0) + 1), row: [p.team, p.by || '', 'deleted'], data: JSON.stringify({team: p.team, id: p.id, del: 1})});
+  });
+  return recs.length ? put(ss, {name: 'Photos', head: PHOTO_HEAD, recs: recs}) : {added: 0, updated: 0, kept: 0};
+}
+function photoGet(ss, keys) {
+  const have = photoRows(ss), outList = [];
+  keys.slice(0, 20).forEach(key => {
+    const p = have[key]; if (!p || p.del || !p.f) return;
+    try { outList.push({team: p.team, id: p.id, ts: p.ts, by: p.by, data: 'data:image/jpeg;base64,' + Utilities.base64Encode(DriveApp.getFileById(p.f).getBlob().getBytes())}); } catch (err) {}
+  });
+  return outList;
 }

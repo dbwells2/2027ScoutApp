@@ -1277,7 +1277,7 @@ const PH = (() => {
     async add(where, team, data) {
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5), k = team + '.' + id;
       const rec = {team:+team, id, ts:nowTs(), by:settings.scout || (where === 'hub' ? 'hub' : 'scout'), data, got: where === 'hub' ? Date.now() : undefined};
-      mem[where][k] = rec; await tx(s => s.put(rec, where + '|' + k)); changed(where);
+      mem[where][k] = rec; await tx(s => s.put(rec, where + '|' + k)); changed(where); if (where === 'hub') try { cloudSoon(); } catch {}
     },
     async del(where, k) { delete mem[where][k]; await tx(s => s.delete(where + '|' + k)); changed(where); },
     // from a backup file: merge keeps what is here and adds the rest; replace swaps everything
@@ -1319,7 +1319,7 @@ document.addEventListener('change', async e => {
 });
 document.addEventListener('click', e => {
   const d = e.target.closest('[data-phdel]'), v = e.target.closest('[data-phview]');
-  if (d) { const [where, k] = d.dataset.phdel.split('|'); ask('Delete this photo?', 'Delete', () => PH.del(where, k)); }
+  if (d) { const [where, k] = d.dataset.phdel.split('|'); ask('Delete this photo?', 'Delete', () => { PH.del(where, k); photoDeleted(where, k); }); }
   if (v) { const md = document.createElement('div'); md.className = 'modal'; md.innerHTML = `<img class="phbig" src="${v.getAttribute('src')}" alt="${esc(v.alt)}">`; md.addEventListener('click', () => md.remove()); document.body.appendChild(md); }
 });
 
@@ -2722,7 +2722,7 @@ function clearEvent(kind, o = {}) {
     hub = {}; preHub = {}; picks = {}; sched.hub = null; teamsDB.hub = null; evInfo = null; save(K_EVINFO, evInfo); tt = ttEmpty(); save(K_TT, tt); roster.shifts = []; settings.eventKey = o.eventKey || ''; settings.sample = 0; state.pv = null;
     if (cloud.url && !o.keepCloud) { cloud = {url:'', pw:'', auto:cloud.auto, sent:{}, metaAt:{}, lastUrl:cloud.url}; saveCloud(); cloudErr = ''; }
     save(K_HUB, hub); save(K_PRE_H, preHub); save(K_PICK, picks); save(K_ROSTER, roster);
-    cloud.sent = {}; cloud.metaAt = {}; cloud.lastSync = 0; saveCloud(); // the emptied pick list and rotation are not changes to share
+    cloud.sent = {}; cloud.metaAt = {}; cloud.lastSync = 0; cloud.phDel = {}; saveCloud(); // the emptied pick list and rotation are not changes to share
     bakLog = []; save(K_BAKLOG, bakLog);
   } else { phone = {}; preP = {}; sched.phone = null; teamsDB.phone = null; save(K_PHONE, phone); save(K_PRE_P, preP); }
   save(K_SCHED, sched); save(K_TEAMS, teamsDB); save(K_SET, settings); PH.clear(kind).catch(() => {});
@@ -2836,7 +2836,7 @@ function loadManyBackups(list) {
       try { await PH.load('hub', d.photos, false, got); } catch (err) { toast('Photos: ' + err.message); }
       logBak(x.h, x.file.name, d, add); tot.m += add.m; tot.p += add.p; tot.ph += add.ph;
     }
-    save(K_HUB, hub); save(K_PRE_H, preHub); renderHub(); renderBak();
+    save(K_HUB, hub); save(K_PRE_H, preHub); renderHub(); renderBak(); try { cloudSoon(); } catch {}
     toast(`Added ${ok.length} backups: ` + addedText(tot));
   });
   document.body.appendChild(md); (md.querySelector('[data-a=y]') || md.querySelector('[data-a=n]')).focus();
@@ -3018,8 +3018,8 @@ window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude
 /* ---------- cloud sync (Google Sheet) ----------
    A hub with internet sends what it has to a Google Sheet the team owns (through the Apps Script in sheet-sync.gs)
    and gets back what other hubs sent: matches, pre-scouting, the schedule, the team list, the event, the pick list
-   and the scout rotation (with our team number), so another lead scout's hub can take over. Photos stay on each hub
-   (too big for a sheet): move them with a backup file. Each record is sent once, and again only when it changes. Where two hubs have the same
+   and the scout rotation (with our team number), so another lead scout's hub can take over. Robot photos go to a Drive
+   folder next to the sheet (photoSync, below). Each record is sent once, and again only when it changes. Where two hubs have the same
    record, the newer one wins, as with backups. With no signal nothing is lost: changes wait and go at the next try. */
 const K_CLOUD = 'scout.cloud';
 let cloud = load(K_CLOUD, {url:'', pw:'', auto:true, sent:{}}); cloud.metaAt ||= {};
@@ -3121,12 +3121,50 @@ async function cloudSync(manual) {
       if (!mine || r.at > mine.at || (ro && JSON.stringify(mine) !== s.data)) { tt.teams[s.key] = r; if (!tt.ev) { tt.ev = sched.hub?.event || teamsDB.hub?.event || ''; tt.y = r.y; } tt.at = Math.max(tt.at || 0, r.at); chT = true; got++; }
       if (JSON.stringify(tt.teams[s.key]) === s.data) cloud.sent[id] = hsh(s.data); });
     cloudApplying = true; if (chM) save(K_HUB, hub); if (chP) save(K_PRE_H, preHub); if (chT) save(K_TT, tt); cloudApplying = false;
+    // 3. robot photos, through a Drive folder next to the sheet
+    cloud.phOld = !('Photos' in T);
+    if (!cloud.phOld) { const ph = await photoSync(T.Photos); sent += ph.sent; got += ph.got; }
     cloud.lastSync = Date.now(); saveCloud();
     if (manual || got) toast(`Sync: sent ${sent}, got ${got}`);
     if (got && state.mode === 'hub' && state.tab !== 'scan') renderHub(); else renderHubCount();
   } catch (e) { cloudErr = e.message; if (manual) toast('Sync: ' + e.message); }
   cloudBusy = false; renderCloud();
 }
+/* Photo sync. The sheet's script keeps each photo as a picture file in a Drive folder and lists them on the Photos tab
+   (key team.id, data {team, id, ts, by, f} or {team, id, del: 1} once deleted). A hub with the hub password sends the
+   photos the sheet doesn't have yet and its deletions (cloud.phDel); every hub, read-only too, fetches the ones it
+   lacks, 10 at a time and at most 60 per sync, unless "Download robot photos" is off (cloud.noPh). A deletion wins:
+   a deleted photo is never sent again. */
+const PH_UP = 1200000; // characters of photo data per upload
+async function photoSync(rows) {
+  const sheet = {}; let sent = 0, got = 0, gone = 0;
+  rows.forEach(s => { try { sheet[s.key] = JSON.parse(s.data); } catch {} });
+  cloud.phDel ||= {};
+  // deleted on another hub: delete here too
+  for (const [k, p] of Object.entries(sheet)) if (p.del && PH.all('hub').some(x => x.team + '.' + x.id === k)) { await PH.del('hub', k); gone++; }
+  if (cloud.role === 'hub') {
+    const dels = Object.keys(cloud.phDel).filter(k => sheet[k] && !sheet[k].del);
+    if (dels.length) { await cloudCall('photoDel', {keys: dels}); sent += dels.length; dels.forEach(k => sheet[k] = {del: 1}); }
+    cloud.phDel = {}; saveCloud();
+    const up = PH.all('hub').filter(x => !sheet[x.team + '.' + x.id]);
+    for (let i = 0; i < up.length;) {
+      const part = []; let size = 0;
+      while (i < up.length && (!part.length || size + up[i].data.length < PH_UP)) { size += up[i].data.length; part.push(up[i++]); }
+      await cloudCall('photoPut', {photos: part.map(x => ({team: x.team, id: x.id, ts: x.ts, by: x.by, data: x.data}))});
+      sent += part.length;
+    }
+  }
+  if (!cloud.noPh) {
+    const want = Object.entries(sheet).filter(([k, p]) => !p.del && !PH.all('hub').some(x => x.team + '.' + x.id === k)).map(([k]) => k).slice(0, 60);
+    for (let i = 0; i < want.length; i += 10) {
+      const j = await cloudCall('photoGet', {keys: want.slice(i, i + 10)});
+      got += await PH.load('hub', j.photos || [], false, 0); // from the sheet, so already safe there: not counted as needing a backup
+    }
+  }
+  return {sent, got: got + gone};
+}
+// a photo deleted on a hub with the hub password is deleted on the sheet (and every hub) at the next sync
+function photoDeleted(where, k) { if (where === 'hub' && cloud.url && cloud.role === 'hub') { (cloud.phDel ||= {})[k] = Date.now(); saveCloud(); cloudSoon(); } }
 // with "Keep in sync" on: send changes 5 seconds after they happen, and check for others' every 2 minutes while open
 function cloudSoon() { if (!cloud.url || !cloud.auto) return; clearTimeout(cloudTimer); cloudTimer = setTimeout(() => cloudSync(false), 5000); renderCloud(); }
 setInterval(() => { if (cloud.url && cloud.auto && document.visibilityState === 'visible') cloudSync(false); }, 120000);
@@ -3158,10 +3196,11 @@ function renderCloud() {
       <label for="clPw2">${cloud.role === 'read' ? 'Lead scouts: hub password' : 'Read or hub password'}</label><div class="row"><input id="clPw2" type="password" autocomplete="off" style="flex:1;min-width:10em"><button class="go" id="clUnlock">${cloud.role === 'read' ? 'Unlock' : 'Connect'}</button></div><p class="mute" id="clMsg2" style="margin:4px 0 0"></p>`;
   el.innerHTML = `<h2>Cloud sync (Google Sheet)</h2>
     <p style="margin-top:0">${cloudBusy ? '<span class="tag ok">Syncing…</span>' : cloudErr ? `<span class="tag">Not synced</span> ${esc(cloudErr)}` : cloud.lastSync ? `<span class="tag ok">Synced</span> ${when(cloud.lastSync)}` : '<span class="tag ok">Connected</span>'}
-    ${n ? `<br><b>${n}</b> record${n === 1 ? '' : 's'} waiting to send.` : ''}${cloud.event ? `<br>Sheet's event: <b>${esc(cloud.event)}</b>` : ''}${cloud.ttOld && Object.keys(tt.teams).length ? '<br><span class="tag">Tabletop not shared</span> The sheet\'s script is older: paste the new sheet-sync.gs into it and deploy a new version, so other hubs get the tabletop data.' : ''}</p>
+    ${n ? `<br><b>${n}</b> record${n === 1 ? '' : 's'} waiting to send.` : ''}${cloud.event ? `<br>Sheet's event: <b>${esc(cloud.event)}</b>` : ''}${cloud.ttOld && Object.keys(tt.teams).length ? '<br><span class="tag">Tabletop not shared</span> The sheet\'s script is older: paste the new sheet-sync.gs into it and deploy a new version, so other hubs get the tabletop data.' : ''}${cloud.phOld && !cloud.ttOld ? '<br><span class="tag">Photos not shared</span> The sheet\'s script is older: paste the new sheet-sync.gs into it and deploy a new version (allow Google Drive when asked), so hubs share robot photos.' : ''}</p>
     ${role}
+    <label class="chk"><input type="checkbox" id="clPh"${cloud.noPh ? '' : ' checked'}> Download robot photos (about 100 KB each, once)</label>
     <label class="chk"><input type="checkbox" id="clAuto"${cloud.auto ? ' checked' : ''}> Keep in sync by itself (sends changes as they happen, checks for others' every 2 minutes)</label>
-    <p class="mute">Matches, pre-scouting, the schedule, the team list, tabletop scouting, the pick list and the scout rotation are shared with every hub on this sheet, so another lead scout's phone can take over. The pick list and rotation go whole: the newest change wins, so edit them on one hub at a time. Photos are not shared: move them with a backup file. Records deleted here are not deleted from the sheet.</p>
+    <p class="mute">Matches, pre-scouting, the schedule, the team list, tabletop scouting, the pick list and the scout rotation are shared with every hub on this sheet, so another lead scout's phone can take over. The pick list and rotation go whole: the newest change wins, so edit them on one hub at a time. Robot photos are shared too (kept in a Drive folder next to the sheet); a photo deleted on a hub with the hub password is deleted everywhere. Other records deleted here are not deleted from the sheet.</p>
     <div class="row"><button class="go" id="clSync">Sync now</button>${cloud.sheet ? `<a class="btnlink" href="${esc(cloud.sheet)}" target="_blank" rel="noopener">Open the sheet</a>` : ''}<button id="clOff">Disconnect</button><button id="clEvPage">Event page for viewers</button></div>`;
 }
 document.addEventListener('click', async e => {
@@ -3186,7 +3225,7 @@ document.addEventListener('click', async e => {
   if (id === 'clOff') ask('Disconnect this hub from the sheet? Its data stays here and in the sheet, and the hub becomes read-only until it connects again with the hub password.', 'Disconnect', () => { cloud = {url:'', pw:'', auto:cloud.auto, sent:{}, metaAt:cloud.metaAt, lastUrl:cloud.url}; saveCloud(); cloudErr = ''; applyLock(); renderCloud(); });
   if (id === 'cloudChip') { state.tab = 'data'; renderHub(); }
 });
-document.addEventListener('change', e => { if (e.target.id === 'clAuto') { cloud.auto = e.target.checked; saveCloud(); if (cloud.auto) cloudSoon(); } });
+document.addEventListener('change', e => { if (e.target.id === 'clPh') { cloud.noPh = !e.target.checked; saveCloud(); if (!cloud.noPh) cloudSoon(); } if (e.target.id === 'clAuto') { cloud.auto = e.target.checked; saveCloud(); if (cloud.auto) cloudSoon(); } });
 // every save: restamp a changed schedule or team list, and send changes to the sheet soon
 { const before = onSave; onSave = k => { before?.(k); if (k === K_SCHED) stampMeta('sched'); if (k === K_TEAMS) stampMeta('teams'); if (k === K_EVINFO) stampMeta('event');
   if (k === K_PICK) stampMeta('picks'); if (k === K_ROSTER || k === K_SET) stampMeta('roster');
