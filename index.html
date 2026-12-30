@@ -2626,8 +2626,8 @@ const bakFileOf = kind => new File([JSON.stringify(backupData(kind))], bakName(k
 const canShareBak = () => { try { return !!navigator.canShare && navigator.canShare({files: [new File(['x'], 'x.txt', {type: 'text/plain'})]}); } catch { return false; } };
 async function shareBackup(kind) {
   if (!canShareBak()) { saveBackup(kind); toast('This browser can\'t share files: the backup was saved instead. Send that file to the hub.'); return; }
-  const n = PH.all(kind).length;
-  try { await navigator.share({files: [bakFileOf(kind)], title: 'Scouting backup', text: `Scouting backup from ${settings.scout || 'a scout'}${n ? `, ${n} photo${n === 1 ? '' : 's'}` : ''}. On the hub: Data → Load backup file.`}); }
+  // the file alone: with a text or title too, Quick Share sends only the text and drops the file
+  try { await navigator.share({files: [bakFileOf(kind)]}); }
   catch (e) { if (e.name === 'AbortError') return; throw e; }
   settings['bak_' + kind] = Date.now(); save(K_SET, settings); renderBak(); toast('Sent. On the hub: Data → Load backup file');
 }
@@ -2690,6 +2690,8 @@ function bakCardHtml(kind) {
       : 'Saves every match, pre-scouted team and robot photo on this phone to a file, in case the browser data is cleared or to move to another phone. <b>Send to hub</b> opens the share menu with it (Quick Share to the hub tablet, Google Drive, Messages): that is how photos get to the hub. The hub loads it with <b>Data → Load backup file</b>.'}</p>
     ${auto}<p style="margin:0 0 8px">${last ? `Last backup file saved <b>${when(last)}</b>.` : hubK && unbacked() ? '<span class="tag">No backup file saved from this hub yet</span>' : ''}</p>
     <div class="row">${btns.join('')}</div>
+    ${hubK ? `<p class="mute" style="margin:8px 0 0">Load backup file can take several files at once: pick every scout's Send to hub file from Downloads. Afterwards, clear that folder in the Files app; the hub remembers what it loaded.</p>` : ''}
+    ${hubK && bakLog.length ? `<h3 style="margin-top:18px">Backups loaded (${bakLog.length})</h3><div style="max-height:260px;overflow:auto">${bakLog.slice(0, 60).map(x => `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${esc(x.kind === 'phone' ? x.scout || 'a scout' : 'Hub backup')}</b>: ${esc(addedText(x))}<br><span class="mute">saved ${esc(when(Date.parse(x.saved)))} · loaded ${esc(when(x.at))}</span></div>`).join('')}</div>` : ''}
     <h3 style="margin-top:18px">New event</h3>
     <p class="mute" style="margin:4px 0 8px">${hubK ? 'Clears the schedule, team list, matches, pre-scouting, tags and shifts so this hub starts fresh. It offers to save a backup file first: that file is the old event\'s archive. To bring it back, <b>Load backup file</b> and choose <b>Replace</b>. Scout names, our team number, the TBA key and settings stay.'
       : 'Clears this phone\'s matches, pre-scouting, schedule and team list. Your name, station and settings stay. It offers to save a backup file first.'}</p>
@@ -2721,6 +2723,7 @@ function clearEvent(kind, o = {}) {
     if (cloud.url && !o.keepCloud) { cloud = {url:'', pw:'', auto:cloud.auto, sent:{}, metaAt:{}, lastUrl:cloud.url}; saveCloud(); cloudErr = ''; }
     save(K_HUB, hub); save(K_PRE_H, preHub); save(K_PICK, picks); save(K_ROSTER, roster);
     cloud.sent = {}; cloud.metaAt = {}; cloud.lastSync = 0; saveCloud(); // the emptied pick list and rotation are not changes to share
+    bakLog = []; save(K_BAKLOG, bakLog);
   } else { phone = {}; preP = {}; sched.phone = null; teamsDB.phone = null; save(K_PHONE, phone); save(K_PRE_P, preP); }
   save(K_SCHED, sched); save(K_TEAMS, teamsDB); save(K_SET, settings); PH.clear(kind).catch(() => {});
   if (kind === 'hub') { state.tab = state.tab || 'event'; renderHub(); renderCloud(); } else show();
@@ -2765,7 +2768,7 @@ document.addEventListener('click', async e => {
   try {
     if (a === 'save') saveBackup(kind);
     if (a === 'share') await shareBackup(kind);
-    if (a === 'load') { bakKind = kind; $('bakFile').click(); }
+    if (a === 'load') { bakKind = kind; $('bakFile').multiple = kind === 'hub'; $('bakFile').click(); }
     if (a === 'auto') await AUTO.choose(kind);
     if (a === 'resume') await AUTO.resume(kind);
     if (a === 'stop') await AUTO.stop(kind);
@@ -2773,32 +2776,93 @@ document.addEventListener('click', async e => {
   } catch (err) { if (err.name !== 'AbortError') toast('Backup: ' + err.message); }
   renderBak();
 });
+/* Loading backups. On the hub several phone backups can be picked at once (everyone's Send to hub files from
+   Downloads): one summary, one tap. The hub remembers each file it loaded by a fingerprint of its contents
+   (scout.bakLog, cleared by Start a new event), so a file picked again shows "Already loaded", and the Backup card
+   lists what came in. A web page can't move or delete the files: clear the Downloads folder in the Files app. */
+const K_BAKLOG = 'scout.bakLog';
+let bakLog = load(K_BAKLOG, []);
+function logBak(h, file, d, added) {
+  bakLog = [{h, file, scout: d.scout || '', kind: d.kind || 'hub', saved: d.at, at: Date.now(), ...added}, ...bakLog.filter(x => x.h !== h)].slice(0, 300);
+  save(K_BAKLOG, bakLog);
+}
+const bakSeen = h => bakLog.find(x => x.h === h);
+const fillV = (o, fs) => { const b = blankV(fs); Object.values(o || {}).forEach(r => r.v = {...b, ...r.v}); return o || {}; };
+const newerRec = (mine, k, r) => !mine[k] || r.ts > mine[k].ts;
+const newPhotos = d => (d.photos || []).filter(x => !PH.list('hub', x.team).some(y => y.id === x.id)).length;
+const addedText = x => x.replace ? 'replaced everything' : `${x.m} new match${x.m === 1 ? '' : 'es'}, ${x.p} pre-scouted team${x.p === 1 ? '' : 's'}, ${x.ph} photo${x.ph === 1 ? '' : 's'}`;
+// a phone's matches and pre-scouting go in as if scanned (the newer copy of a record wins); returns how many were new or newer
+function mergeIntoHub(d, bm, bp, got) {
+  let m = 0, p = 0;
+  Object.entries(bm).forEach(([k, r]) => { if (newerRec(hub, k, r)) { delete r.sent; r.got = got; hub[k] = r; m++; } });
+  Object.entries(bp).forEach(([t, r]) => { if (newerRec(preHub, t, r)) { delete r.sent; r.got = got; preHub[t] = r; p++; } });
+  return {m, p, ph: 0};
+}
+async function readBackup(file) {
+  const text = await file.text(), h = hsh(text);
+  let d; try { d = JSON.parse(text); } catch { return {file, h, bad: 'not a backup'}; }
+  if (d?.app !== 'scout-frc-backup') return {file, h, bad: 'not a scouting backup'};
+  if (d.game !== GAME.id && !(GAME.prev || []).includes(d.game)) return {file, h, bad: `for game ${d.game}; this app is set up for ${GAME.id}`};
+  return {file, h, d};
+}
 $('bakFile').addEventListener('change', async e => {
-  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
-  let d; try { d = JSON.parse(await file.text()); } catch { toast('That file is not a backup'); return; }
-  if (d?.app !== 'scout-frc-backup') { toast('That file is not a scouting backup'); return; }
-  if (d.game !== GAME.id && !(GAME.prev || []).includes(d.game)) { toast(`That backup is for game ${d.game}; this app is set up for ${GAME.id}`); return; }
+  const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
+  const list = await Promise.all(files.map(readBackup));
+  if (list.length === 1) { const x = list[0]; if (x.bad) { toast('That file is ' + x.bad); return; } loadOneBackup(x.file, x.h, x.d); return; }
+  loadManyBackups(list);
+});
+function loadManyBackups(list) {
+  const mev = hubEventKey();
+  list.forEach(x => {
+    if (x.bad) return;
+    const d = x.d, bev = d.sched?.event || d.teams?.event || '', seen = bakSeen(x.h);
+    if ((d.kind || 'hub') !== 'phone') x.bad = 'a hub backup: load it by itself';
+    else if (realEv(bev) && realEv(mev) && bev !== mev) x.bad = `from another event (${bev})`;
+    else if (seen) x.bad = 'already loaded ' + when(seen.at);
+  });
+  const ok = list.filter(x => !x.bad), md = document.createElement('div'); md.className = 'modal';
+  const row = x => { const d = x.d, n = d ? `${Object.keys(d.phone || {}).length} matches, ${Object.keys(d.pre || {}).length} pre-scouted, ${d.photos?.length || 0} photos` : '';
+    return `<div style="padding:6px 0;border-bottom:1px solid var(--line)">${d ? `<b>${esc(d.scout || 'a scout')}</b> <span class="mute">saved ${esc(when(Date.parse(d.at)))}</span><br>${n}` : esc(x.file.name)}${x.bad ? `<br><span class="tag">${esc(x.bad)}</span>` : ''}</div>`; };
+  md.innerHTML = `<div class="card"><h2 style="margin-top:0">Add ${list.length} phone backups to the hub</h2>
+    <div style="max-height:50vh;overflow:auto">${list.map(row).join('')}</div>
+    <p class="mute">Matches and pre-scouting go in as if scanned; where the hub already has a record, the newer one wins. Photos come along.${list.length > ok.length ? ' Files marked are skipped.' : ''}</p>
+    <div class="row" style="justify-content:flex-end"><button data-a="n">Cancel</button>${ok.length ? `<button class="go" data-a="y">Add ${ok.length} to hub</button>` : ''}</div></div>`;
+  md.addEventListener('click', async ev => {
+    const a = ev.target.dataset.a; if (!a && ev.target !== md) return; md.remove(); if (a !== 'y') return;
+    const tot = {m: 0, p: 0, ph: 0}, got = Date.now();
+    for (const x of ok) {
+      const d = x.d, add = mergeIntoHub(d, fillV(d.phone, F), fillV(d.pre, P), got);
+      add.ph = newPhotos(d);
+      try { await PH.load('hub', d.photos, false, got); } catch (err) { toast('Photos: ' + err.message); }
+      logBak(x.h, x.file.name, d, add); tot.m += add.m; tot.p += add.p; tot.ph += add.ph;
+    }
+    save(K_HUB, hub); save(K_PRE_H, preHub); renderHub(); renderBak();
+    toast(`Added ${ok.length} backups: ` + addedText(tot));
+  });
+  document.body.appendChild(md); (md.querySelector('[data-a=y]') || md.querySelector('[data-a=n]')).focus();
+}
+function loadOneBackup(file, fp, d) {
+  const seen = bakKind === 'hub' ? bakSeen(fp) : null;
   const from = d.kind || 'hub', to = bakKind;
   if (from === 'hub' && to === 'phone') { toast('That is a hub backup. Load it on the hub (Data tab).'); return; }
-  const fill = (o, fs) => { const b = blankV(fs); Object.values(o || {}).forEach(r => r.v = {...b, ...r.v}); return o || {}; };
-  const bm = fill(from === 'hub' ? d.hub : d.phone, F), bp = fill(d.pre, P), nm = Object.keys(bm).length, np = Object.keys(bp).length;
-  const rescue = from === 'phone' && to === 'hub', newer = (mine, k, r) => !mine[k] || r.ts > mine[k].ts;
+  const bm = fillV(from === 'hub' ? d.hub : d.phone, F), bp = fillV(d.pre, P), nm = Object.keys(bm).length, np = Object.keys(bp).length;
+  const rescue = from === 'phone' && to === 'hub', newer = newerRec;
   const bev = d.sched?.event || d.teams?.event || '', mev = to === 'hub' ? hubEventKey() : (sched.phone?.event || teamsDB.phone?.event || '');
   const other = realEv(bev) && realEv(mev) && bev !== mev; // another event's backup: only Replace (a restore), never mixed in
   const md = document.createElement('div'); md.className = 'modal';
-  md.innerHTML = `<div class="card"><h2 style="margin-top:0">${rescue ? 'Add a phone\'s backup to the hub' : 'Load backup'}</h2><p style="margin-top:0">${esc(file.name)}<br>${from === 'phone' ? `Phone of ${esc(d.scout || 'a scout')}, saved` : 'Saved'} ${esc(new Date(d.at).toLocaleString())}: ${nm} match records, ${np} pre-scouted teams${d.photos?.length ? `, ${d.photos.length} photo${d.photos.length === 1 ? '' : 's'}` : ''}.</p>
+  md.innerHTML = `<div class="card"><h2 style="margin-top:0">${rescue ? 'Add a phone\'s backup to the hub' : 'Load backup'}</h2><p style="margin-top:0">${esc(file.name)}${seen ? `<br><span class="tag">Already loaded</span> ${esc(when(seen.at))}: loading it again changes nothing.` : ''}<br>${from === 'phone' ? `Phone of ${esc(d.scout || 'a scout')}, saved` : 'Saved'} ${esc(new Date(d.at).toLocaleString())}: ${nm} match records, ${np} pre-scouted teams${d.photos?.length ? `, ${d.photos.length} photo${d.photos.length === 1 ? '' : 's'}` : ''}.</p>
     <p class="mute">${rescue ? 'Its matches and pre-scouting are added as if scanned; where the hub already has a record, the newer one wins.' : `<b>Merge</b> adds it to what this ${to} has; where both have the same record, the newer one wins. <b>Replace</b> throws away this ${to}'s data first.`}</p>
     ${other ? `<p><span class="tag">Another event</span> This backup is from <b>${esc(bev)}</b>, but this ${to} is on <b>${esc(mev)}</b>, so it can't be ${rescue ? 'added' : 'merged'}.${rescue ? '' : ' <b>Replace</b> swaps this ' + to + '\'s data for the backup\'s whole event.'}</p>` : ''}
     <div class="row" style="justify-content:flex-end"><button data-a="n">Cancel</button>${rescue ? '' : '<button data-a="replace">Replace</button>'}${other ? '' : `<button class="go" data-a="merge">${rescue ? 'Add to hub' : 'Merge'}</button>`}</div></div>`;
   md.addEventListener('click', ev => {
     const a = ev.target.dataset.a; if (!a && ev.target !== md) return; md.remove();
     if (a !== 'merge' && a !== 'replace') return;
+    let added = {m: 0, p: 0, ph: 0};
     if (to === 'hub') {
       const got = rescue ? Date.now() : 0; // records rescued from a phone are new to the hub, so not yet in a hub backup
       if (a === 'replace') { hub = bm; preHub = bp; picks = d.picks || {}; sched.hub = d.sched || null; teamsDB.hub = d.teams || null; if (d.roster) roster = d.roster; evInfo = d.event || null; save(K_EVINFO, evInfo); tt = d.tabletop || ttEmpty(); tt.teams ||= {}; save(K_TT, tt); }
       else {
-        Object.entries(bm).forEach(([k, r]) => { if (newer(hub, k, r)) { delete r.sent; r.got = got; hub[k] = r; } });
-        Object.entries(bp).forEach(([t, r]) => { if (newer(preHub, t, r)) { delete r.sent; r.got = got; preHub[t] = r; } });
+        added = mergeIntoHub(d, bm, bp, got);
         if (!rescue) {
           Object.entries(d.picks || {}).forEach(([ev2, ts]) => { const mine = picks[ev2] ||= {}; Object.entries(ts).forEach(([t, p]) => mine[t] ||= p); });
           if (!sched.hub && d.sched) sched.hub = d.sched;
@@ -2810,7 +2874,9 @@ $('bakFile').addEventListener('change', async e => {
         }
       }
       save(K_HUB, hub); save(K_PRE_H, preHub); save(K_PICK, picks); save(K_SCHED, sched); save(K_TEAMS, teamsDB); save(K_SET, settings); save(K_ROSTER, roster);
+      if (a !== 'replace') added.ph = newPhotos(d);
       PH.load('hub', d.photos, a === 'replace', got).catch(err => toast('Photos: ' + err.message));
+      logBak(fp, file.name, d, a === 'replace' ? {m: nm, p: np, ph: d.photos?.length || 0, replace: true} : added);
       renderHub();
     } else {
       if (a === 'replace') { phone = bm; preP = bp; sched.phone = d.sched || null; teamsDB.phone = d.teams || null; }
@@ -2826,10 +2892,10 @@ $('bakFile').addEventListener('change', async e => {
       PH.load('phone', d.photos, a === 'replace').catch(err => toast('Photos: ' + err.message));
       show();
     }
-    renderBak(); toast(rescue ? `Added: ${nm} matches, ${np} pre-scouted teams${d.photos?.length ? `, ${d.photos.length} photo${d.photos.length === 1 ? '' : 's'}` : ''}` : a === 'merge' ? 'Backup merged' : 'Backup loaded');
+    renderBak(); toast(rescue ? 'Added: ' + addedText(added) : a === 'merge' ? 'Backup merged' : 'Backup loaded');
   });
-  document.body.appendChild(md); md.querySelector('[data-a=merge]').focus();
-});
+  document.body.appendChild(md); (md.querySelector('[data-a=merge]') || md.querySelector('[data-a=n]')).focus();
+}
 
 // sample data (made up)
 function fakeMatch(match, team, skill = Math.random()) {
