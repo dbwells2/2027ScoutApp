@@ -283,7 +283,7 @@ dl.pre{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0 
   <div class="card" id="preHead"></div>
   <div class="grid2" id="preForm"></div>
   <div class="card"><h3 style="margin-top:0">Robot photos</h3><div id="prePhotos"></div>
-    <p class="mute" style="margin-bottom:0">Photos are too big for QR codes. They go to the hub in this phone's backup file: at the bottom of the Pre screen, <b>Save backup file</b>, send the file to the hub (USB cable, Google Drive, Nearby Share or AirDrop), then on the hub <b>Data → Load backup file</b>.</p></div>
+    <p class="mute" style="margin-bottom:0">Photos are too big for QR codes. They go to the hub in this phone's backup file: <button class="linkb" data-share-bak>Send to hub</button> (also at the bottom of the Pre screen) opens the share menu; pick Quick Share to the hub tablet, Google Drive or Messages. On the hub: <b>Data → Load backup file</b>.</p></div>
   <button class="go wide" id="preDone">Done</button>
 </section>
 
@@ -572,7 +572,7 @@ dl.pre{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0 
   </div>
 </section>
 </main>
-<input type="file" id="bakFile" accept=".json,application/json" class="hide" aria-label="Backup file">
+<input type="file" id="bakFile" accept=".json,.txt,application/json,text/plain" class="hide" aria-label="Backup file">
 <div id="evPage" class="hide" role="dialog" aria-label="Event page for viewers">
   <div class="evbar"><b>Event page for viewers</b>
     <button class="go" id="evpPrint">Print or save PDF</button><button id="evpCopy">Copy text for Band</button><button id="evpClose">Close</button>
@@ -793,11 +793,11 @@ function decode(text) {
     F.forEach((f, i) => { const x = p[3 + i]; r.v[f.id] = f.type === 'choice' ? x : (+x || 0); });
     names.add(who); return r;
   }).filter(Boolean);
-  return {scout: [...names].join(' + ') || h[2] || '?', part: h[3] || '', rows};
+  return {scout: [...names].join(' + ') || h[2] || '?', part: h[3] || '', ev: h[4] || '', rows};
 }
 // splits rows into as few codes as fit the size limit; each code starts with head|k/n.
 // With who(row), rows carry their own scout: head|name|k/n, plus an @name line wherever the name changes.
-function packCodes(rows, lineOf, head, limit, who) {
+function packCodes(rows, lineOf, head, limit, who, ev = '') {
   const enc = new TextEncoder(), out = []; let cur = [], size = 0, last = null;
   if (who) rows = rows.slice().sort((a, b) => who(a).localeCompare(who(b)) || a.match - b.match);
   rows.forEach(r => {
@@ -807,23 +807,25 @@ function packCodes(rows, lineOf, head, limit, who) {
     cur.push({r, line, name, at: who && name !== last}); size += n; last = name;
   });
   if (cur.length) out.push(cur);
-  return out.map((c, i) => ({rows: c.map(x => x.r), text: `${head}${who ? '|' + c[0].name : ''}|${i + 1}/${out.length}${SEP}` +
+  return out.map((c, i) => ({rows: c.map(x => x.r), text: `${head}${who ? '|' + c[0].name : ''}|${i + 1}/${out.length}${ev ? '|' + ev : ''}${SEP}` +
     c.map((x, j) => (x.at && j ? '@' + x.name + SEP : '') + x.line).join(SEP)}));
 }
 const sealAll = parts => parts.map(c => ({...c, text: seal(sign(c.text))}));
-const chunks = (rows, limit) => sealAll(packCodes(rows, encodeRow, `SCOUT1|${GAME.id}`, limit, r => clean(r.scout || settings.scout) || 'scout'));
+// the phone's event (from the schedule or team list it scanned) rides in each code, so a hub can refuse another event's data
+const phoneEv = () => clean(sched.phone?.event || teamsDB.phone?.event || '');
+const chunks = (rows, limit) => sealAll(packCodes(rows, encodeRow, `SCOUT1|${GAME.id}`, limit, r => clean(r.scout || settings.scout) || 'scout', phoneEv()));
 /* Pre-scouting codes (phone -> hub):
    PRE1|R25B|scout name|1/2   then lines: team,minutes36,<pre fields in GAME.pre order>
    Commas, |, ~, % and line breaks inside values are written as %2C, %7C, %7E, %25, %0A. */
 const pe = s => String(s ?? '').replace(/[%,|~\r\n]/g, c => '%' + c.charCodeAt(0).toString(16).padStart(2, '0').toUpperCase());
 const pd = s => String(s ?? '').replace(/%([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
 const encodePre = r => [r.team, r.ts.toString(36), ...P.map(f => pe(r.v[f.id]))].join(',');
-const preChunks = (rows, limit) => sealAll(packCodes(rows, encodePre, `PRE1|${GAME.id}|${clean(settings.scout) || 'scout'}`, limit));
+const preChunks = (rows, limit) => sealAll(packCodes(rows, encodePre, `PRE1|${GAME.id}|${clean(settings.scout) || 'scout'}`, limit, null, phoneEv()));
 function decodePre(text) {
   const lines = codeLines(unsign(unseal(text))), h = (lines.shift() || '').split('|');
   if (h[0] !== 'PRE1') throw new Error('Not a pre-scouting code');
   if (h[1] !== GAME.id) throw new Error('Code is for game ' + h[1] + ', this hub expects ' + GAME.id);
-  return {scout: h[2] || '?', part: h[3] || '', rows: lines.map(l => {
+  return {scout: h[2] || '?', part: h[3] || '', ev: h[4] || '', rows: lines.map(l => {
     const p = l.split(','); if (p.length < 2 + P.length || !(+p[0] > 0)) throw new Error('Damaged row: ' + l.slice(0, 30));
     const r = {team:+p[0], ts:parseInt(p[1], 36) || 0, v:{}, scout:h[2] || '?'};
     P.forEach((f, i) => { const x = pd(p[2 + i]); r.v[f.id] = ['choice', 'number', 'text'].includes(f.type) ? x : (+x || 0); });
@@ -1090,7 +1092,15 @@ $('useHubSched').addEventListener('click', () => {
   toast(`${h.event}: ${h.rows.length} matches on the scout side`); renderHome();
 });
 $('schedDone').addEventListener('click', () => { $('matchNo').value = ''; $('teamNo').value = ''; go('home'); });
+let switching = false; // a clear-the-old-event question is open
 function phoneSched(text, how) {
+  let h = []; try { h = (codeLines(text)[0] || '').split('|'); } catch {}
+  if (switching) return true;
+  if ((h[0] === 'SCHED1' || h[0] === 'TEAMS1') && needsSwitch('phone', h[1])) {
+    switching = true; confirmSwitch('phone', h[1], 'This code').then(ok => { switching = false; if (ok) phoneSched(text, how); });
+    $('pLog').insertAdjacentHTML('afterbegin', `<div style="padding:4px 0"><span class="tag">New event</span> ${esc(h[1])}: answer the question on screen.</div>`);
+    return true;
+  }
   try { const msg = loadSchedText(text); $('pLog').insertAdjacentHTML('afterbegin', `<div style="padding:4px 0;border-bottom:1px solid var(--line)"><span class="tag ok">${how}</span> ${esc(msg)}</div>`); toast(/team list/.test(msg) ? 'Team list loaded' : 'Schedule loaded'); if (navigator.vibrate) navigator.vibrate(80); return true; }
   catch (e) { $('pLog').insertAdjacentHTML('afterbegin', `<div style="padding:4px 0"><span class="tag">Not loaded</span> ${esc(e.message)}</div>`); return false; }
 }
@@ -1400,10 +1410,15 @@ $('qrSent').addEventListener('click', () => {
 $('qrCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('qrText').textContent); toast('Copied'); } catch { toast('Copy was blocked: select the text instead'); } });
 
 /* ---------- HUB ---------- */
+// a code from a phone on another event is refused; a phone with no schedule or team list yet (no event) is let through
+function evCheck(ev) {
+  const mine = hubEventKey();
+  if (realEv(ev) && realEv(mine) && ev !== mine) throw new Error(`That phone is on event ${ev}, but this hub is on ${mine}. On the phone, scan this event's schedule or team list first (it offers to clear the old event).`);
+}
 function importText(text, how) {
   if (hubLocked()) { logLine('<span class="tag">Not added</span> Read-only hub: unlock it with the hub password (Data tab, Cloud sync) to scan.'); scanSound(false); return false; }
   if (/^PRE1\|/.test(text.trim())) return importPre(text.trim(), how);
-  let d; try { d = decode(text.trim()); } catch (e) { logLine(`<span class="tag">Not added</span> ${esc(e.message)}`); scanSound(false); return false; }
+  let d; try { d = decode(text.trim()); evCheck(d.ev); } catch (e) { logLine(`<span class="tag">Not added</span> ${esc(e.message)}`); scanSound(false); return false; }
   let added = 0, updated = 0, older = 0, same = 0;
   d.rows.forEach(r => {
     const k = key(r), old = hub[k];
@@ -1443,7 +1458,7 @@ $('ownAdd').addEventListener('click', async () => {
   scanSound(ok); renderHubCount(); renderMissing();
 });
 function importPre(text, how) {
-  let d; try { d = decodePre(text); } catch (e) { logLine(`<span class="tag">Not added</span> ${esc(e.message)}`); scanSound(false); return false; }
+  let d; try { d = decodePre(text); evCheck(d.ev); } catch (e) { logLine(`<span class="tag">Not added</span> ${esc(e.message)}`); scanSound(false); return false; }
   let added = 0, updated = 0, older = 0, same = 0;
   d.rows.forEach(r => {
     const old = preHub[r.team]; r.got = Date.now();
@@ -1740,6 +1755,8 @@ $('tlTba').addEventListener('click', async () => {
   const k = settings.tbaKey, ev = settings.eventKey, msg = $('tlMsg');
   if (!k) { msg.textContent = 'This button needs a TBA read key (above). Without one, copy and paste the teams page.'; $('tbaKey').focus(); return; }
   if (!/^\d{4}[a-z0-9]+$/.test(ev || '')) { msg.textContent = 'Enter an event code above, like 2027miket.'; $('eventKey').focus(); return; }
+  if (!(await confirmSwitch('hub', settings.eventKey, 'This event code', {eventKey: settings.eventKey}))) return;
+  if (hubLocked()) { msg.textContent = 'Old event cleared. Connect this event\'s Google Sheet with the hub password (Data → Cloud sync), then load the team list.'; return; }
   msg.textContent = 'Loading from The Blue Alliance…'; $('tlTba').disabled = true;
   try {
     const {list, info} = await tbaTeams(k, ev); tbaEventInfo(k, ev, true).catch(() => {});
@@ -1857,6 +1874,8 @@ $('tbaBtn').addEventListener('click', async () => {
   const k = settings.tbaKey, ev = settings.eventKey, msg = $('tbaMsg');
   if (!k) { msg.textContent = 'This button needs a TBA read key. Without one, use the copy-and-paste steps below.'; $('tbaKey').focus(); return; }
   if (!/^\d{4}[a-z0-9]+$/.test(ev || '')) { msg.textContent = 'Enter an event code like 2027miket (year, then the event).'; $('eventKey').focus(); return; }
+  if (!(await confirmSwitch('hub', ev, 'This event code', {eventKey: ev}))) return;
+  if (hubLocked()) { msg.textContent = 'Old event cleared. Connect this event\'s Google Sheet with the hub password (Data → Cloud sync), then load the schedule.'; return; }
   msg.textContent = 'Loading from The Blue Alliance…'; $('tbaBtn').disabled = true;
   try {
     const {rows, ranks} = await tbaRead(k, ev);
@@ -2595,6 +2614,23 @@ function backupData(kind) {
     : {...base, phone, pre:preP, sched:sched.phone, teams:teamsDB.phone, scout:settings.scout || '', station:settings.station ?? null, photos:PH.all('phone')};
 }
 const lastBak = kind => Math.max(settings['bak_' + kind] || 0, AUTO.state(kind) === 'on' ? settings['auto_' + kind] || 0 : 0);
+function bakName(kind, ext = 'json') {
+  const t = new Date(), stamp = `${t.getFullYear()}${n2(t.getMonth() + 1)}${n2(t.getDate())}-${n2(t.getHours())}${n2(t.getMinutes())}`;
+  const who = kind === 'hub' ? clean(sched.hub?.event || teamsDB.hub?.event || 'hub') : 'phone-' + (clean(settings.scout).replace(/\W+/g, '') || 'scout');
+  return `scout-backup-${who}-${stamp}.${ext}`;
+}
+/* Send to hub: opens the phone's share menu with this phone's backup attached (Quick Share to the hub tablet,
+   Google Drive, Gmail, Messages, AirDrop), so photos reach the hub without hunting for a saved file. Android's
+   share menu refuses .json files, so it goes as .txt; the hub's Load backup file takes either. */
+const bakFileOf = kind => new File([JSON.stringify(backupData(kind))], bakName(kind, 'txt'), {type: 'text/plain'});
+const canShareBak = () => { try { return !!navigator.canShare && navigator.canShare({files: [new File(['x'], 'x.txt', {type: 'text/plain'})]}); } catch { return false; } };
+async function shareBackup(kind) {
+  if (!canShareBak()) { saveBackup(kind); toast('This browser can\'t share files: the backup was saved instead. Send that file to the hub.'); return; }
+  const n = PH.all(kind).length;
+  try { await navigator.share({files: [bakFileOf(kind)], title: 'Scouting backup', text: `Scouting backup from ${settings.scout || 'a scout'}${n ? `, ${n} photo${n === 1 ? '' : 's'}` : ''}. On the hub: Data → Load backup file.`}); }
+  catch (e) { if (e.name === 'AbortError') return; throw e; }
+  settings['bak_' + kind] = Date.now(); save(K_SET, settings); renderBak(); toast('Sent. On the hub: Data → Load backup file');
+}
 function saveBackup(kind) {
   const t = new Date(), stamp = `${t.getFullYear()}${n2(t.getMonth() + 1)}${n2(t.getDate())}-${n2(t.getHours())}${n2(t.getMinutes())}`;
   const who = kind === 'hub' ? clean(sched.hub?.event || teamsDB.hub?.event || 'hub') : 'phone-' + (clean(settings.scout).replace(/\W+/g, '') || 'scout');
@@ -2648,10 +2684,10 @@ function bakCardHtml(kind) {
     : s === 'paused' ? `<p style="margin:0 0 8px"><span class="tag">Auto-backup paused</span> After the app restarts, the browser needs your OK to keep writing to <b>${esc(AUTO.name(kind))}</b>.</p>`
     : s === 'error' ? `<p style="margin:0 0 8px"><span class="tag">Auto-backup stopped</span> ${esc(AUTO.error(kind) || 'The file could not be written.')} Choose the file again.</p>`
     : `<p class="mute" style="margin:0 0 8px"><b>Auto-backup:</b> pick a file once, and the app keeps it up to date, rewriting it 2 seconds after every change.</p>`;
-  const btns = [`<button class="go" data-bak="save">Save backup file</button>`, `<button data-bak="load">Load backup file</button>`,
+  const btns = [...(!hubK ? [`<button class="go" data-bak="share">Send to hub</button>`] : []), `<button class="${hubK ? 'go' : ''}" data-bak="save">Save backup file</button>`, `<button data-bak="load">Load backup file</button>`,
     ...(!AUTO.ok ? [] : s === 'on' ? [`<button data-bak="stop">Turn off auto-backup</button>`] : s === 'paused' ? [`<button class="go" data-bak="resume">Resume auto-backup</button>`, `<button data-bak="stop">Turn off</button>`] : [`<button data-bak="auto">${s === 'error' ? 'Choose the file again' : 'Turn on auto-backup'}</button>`])];
   return `<h2>Backup</h2><p class="mute" style="margin-top:0">${hubK ? 'Everything on this hub lives in this browser. Clearing browser data, or a lost or broken tablet, loses it. A backup file also moves everything to a new hub.'
-      : 'Saves every match and pre-scouted team on this phone to a file, in case the browser data is cleared or to move to another phone. Matches the hub has scanned are safe there too. The hub can load this file if the phone breaks before sending.'}</p>
+      : 'Saves every match, pre-scouted team and robot photo on this phone to a file, in case the browser data is cleared or to move to another phone. <b>Send to hub</b> opens the share menu with it (Quick Share to the hub tablet, Google Drive, Messages): that is how photos get to the hub. The hub loads it with <b>Data → Load backup file</b>.'}</p>
     ${auto}<p style="margin:0 0 8px">${last ? `Last backup file saved <b>${when(last)}</b>.` : hubK && unbacked() ? '<span class="tag">No backup file saved from this hub yet</span>' : ''}</p>
     <div class="row">${btns.join('')}</div>
     <h3 style="margin-top:18px">New event</h3>
@@ -2669,33 +2705,66 @@ $('bakNag').addEventListener('click', () => { state.tab = 'data'; renderHub(); }
 /* Start a new event: an optional backup file first (the old event's archive, which Load backup file > Replace brings back),
    then clear this device's event data. Auto-backup stops, so the old event's backup file isn't overwritten with the new one,
    and the hub leaves its Google Sheet, which holds one event. */
-function newEvent(kind) {
-  const hubK = kind === 'hub', ev = hubK ? (sched.hub?.event || teamsDB.hub?.event || '') : (sched.phone?.event || teamsDB.phone?.event || '');
-  const nm = Object.keys(hubK ? hub : phone).length, np = Object.keys(hubK ? preHub : preP).length;
+/* What a device holds from its current event, for the clear-out questions. */
+function eventSummary(kind) {
+  const hubK = kind === 'hub', ev = hubK ? hubEventKey() : (sched.phone?.event || teamsDB.phone?.event || '');
+  const nm = Object.keys(hubK ? hub : phone).length, np = Object.keys(hubK ? preHub : preP).length, nph = PH.count(kind);
   const unsent = hubK ? 0 : Object.values(phone).filter(r => !r.sent).length + Object.values(preP).filter(r => !r.sent).length;
-  const nph = PH.count(kind), what = `${nm} match record${nm === 1 ? '' : 's'}, ${np} pre-scouted team${np === 1 ? '' : 's'}${nph ? ` and ${nph} photo${nph === 1 ? '' : 's'}` : ''}${ev ? ' from ' + ev : ''}`;
-  const clear = () => {
-    if (hubK) {
-      hub = {}; preHub = {}; picks = {}; sched.hub = null; teamsDB.hub = null; evInfo = null; save(K_EVINFO, evInfo); tt = ttEmpty(); save(K_TT, tt); roster.shifts = []; settings.eventKey = ''; settings.sample = 0; state.pv = null;
-      if (cloud.url) { cloud = {url:'', pw:'', auto:cloud.auto, sent:{}}; saveCloud(); cloudErr = ''; }
-      save(K_HUB, hub); save(K_PRE_H, preHub); save(K_PICK, picks); save(K_ROSTER, roster);
-      cloud.metaAt = {}; saveCloud(); // the emptied pick list and rotation are not changes to share
-    } else { phone = {}; preP = {}; sched.phone = null; teamsDB.phone = null; save(K_PHONE, phone); save(K_PRE_P, preP); }
-    save(K_SCHED, sched); save(K_TEAMS, teamsDB); save(K_SET, settings); PH.clear(kind).catch(() => {});
-    hubK ? (state.tab = 'event', renderHub(), renderCloud()) : show();
-    renderBak(); toast('Ready for a new event');
-  };
-  const go = withBackup => AUTO.stop(kind).catch(() => {}).then(() => { if (withBackup) saveBackup(kind); clear(); });
+  const ntt = hubK ? Object.keys(tt.teams || {}).length : 0, lists = hubK ? !!(sched.hub || teamsDB.hub) : !!(sched.phone || teamsDB.phone);
+  const what = nm || np || nph ? `${nm} match record${nm === 1 ? '' : 's'}, ${np} pre-scouted team${np === 1 ? '' : 's'}${nph ? ` and ${nph} photo${nph === 1 ? '' : 's'}` : ''}` : 'its schedule and team list';
+  return {ev, nm, np, nph, unsent, what, any: !!(nm || np || nph || ntt || lists)};
+}
+// clears this device's event data. keepCloud: stay connected (joining the new event's sheet); eventKey: keep the typed event code
+function clearEvent(kind, o = {}) {
+  if (kind === 'hub') {
+    hub = {}; preHub = {}; picks = {}; sched.hub = null; teamsDB.hub = null; evInfo = null; save(K_EVINFO, evInfo); tt = ttEmpty(); save(K_TT, tt); roster.shifts = []; settings.eventKey = o.eventKey || ''; settings.sample = 0; state.pv = null;
+    if (cloud.url && !o.keepCloud) { cloud = {url:'', pw:'', auto:cloud.auto, sent:{}, metaAt:{}, lastUrl:cloud.url}; saveCloud(); cloudErr = ''; }
+    save(K_HUB, hub); save(K_PRE_H, preHub); save(K_PICK, picks); save(K_ROSTER, roster);
+    cloud.sent = {}; cloud.metaAt = {}; cloud.lastSync = 0; saveCloud(); // the emptied pick list and rotation are not changes to share
+  } else { phone = {}; preP = {}; sched.phone = null; teamsDB.phone = null; save(K_PHONE, phone); save(K_PRE_P, preP); }
+  save(K_SCHED, sched); save(K_TEAMS, teamsDB); save(K_SET, settings); PH.clear(kind).catch(() => {});
+  if (kind === 'hub') { state.tab = state.tab || 'event'; renderHub(); renderCloud(); } else show();
+  renderBak();
+}
+function newEvent(kind) {
+  const hubK = kind === 'hub', {ev, unsent, what: w} = eventSummary(kind), what = w + (ev ? ' from ' + ev : '');
+  const go = withBackup => AUTO.stop(kind).catch(() => {}).then(() => { if (withBackup) saveBackup(kind); clearEvent(kind); if (hubK) { state.tab = 'event'; renderHub(); } toast('Ready for a new event'); });
   ask(`Start a new event on this ${hubK ? 'hub' : 'phone'}? This clears ${what}${unsent ? `, including ${unsent} not sent to the hub yet` : ''}.${hubK && cloud.url ? ' The hub also disconnects from its Google Sheet; connect a new sheet for the new event.' : ''}${AUTO.state(kind) === 'on' ? ' Auto-backup turns off so it keeps the old event; pick a new file for the new one.' : ''}`,
     'Save backup, then start new', () => go(true),
     'Start without a backup', () => ask(`Delete ${what} without saving a backup? This can't be undone.`, 'Delete and start new', () => go(false)));
 }
+/* Moving to a new event: a phone scanning another event's schedule or team list code, or a hub connecting to another
+   event's sheet or loading another event from TBA, asks to clear the old event first, so the two never mix. Placeholder
+   event names (a schedule pasted with no event code) don't count. Resolves true to go ahead (cleared, or nothing to
+   clear), false if cancelled. force: always ask (sample data on a hub joining a sheet). */
+const realEv = e => !!e && !['event', 'pasted'].includes(e);
+const needsSwitch = (kind, newEv) => { const x = eventSummary(kind); return x.any && realEv(x.ev) && realEv(newEv) && x.ev !== newEv; };
+function confirmSwitch(kind, newEv, how, o = {}) {
+  if (!o.force && !needsSwitch(kind, newEv)) return Promise.resolve(true);
+  const x = eventSummary(kind), dev = kind === 'hub' ? 'hub' : 'phone';
+  return new Promise(res => {
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = `<div class="card"><h2 style="margin-top:0">New event${newEv ? ': ' + esc(newEv) : ''}</h2>
+      <p style="margin-top:0">${esc(how)} is for ${newEv ? `<b>${esc(newEv)}</b>` : 'a new event'}, but this ${dev} still has ${esc(x.what)}${x.ev ? ` from <b>${esc(x.ev === 'sample' ? 'the sample event' : x.ev)}</b>` : ''}. Clear the old event off this ${dev} first, so the two don't mix.</p>
+      ${x.unsent ? `<p><span class="tag">${x.unsent} not sent to the hub yet</span> Send them first, or save a backup.</p>` : ''}
+      ${kind === 'hub' && cloud.url && !o.keepCloud ? '<p class="mute">This hub also disconnects from its old Google Sheet; connect the new event\'s sheet after.</p>' : ''}
+      <div class="row" style="justify-content:flex-end"><button data-a="n">Cancel</button><button data-a="b">Save backup, then clear</button><button class="go" data-a="y">Clear old event</button></div></div>`;
+    m.addEventListener('click', e => {
+      const a = e.target.dataset.a; if (!a && e.target !== m) return; m.remove();
+      if (a !== 'y' && a !== 'b') { res(false); return; }
+      AUTO.stop(kind).catch(() => {}).then(() => { if (a === 'b') saveBackup(kind); clearEvent(kind, {keepCloud: o.keepCloud, eventKey: o.eventKey}); toast('Old event cleared'); res(true); });
+    });
+    document.body.appendChild(m); m.querySelector('[data-a=y]').focus();
+  });
+}
 let bakKind = 'hub';
+document.addEventListener('click', e => { if (e.target.closest('[data-share-bak]')) shareBackup('phone').catch(err => toast('Send: ' + err.message)); });
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-bak]'); if (!b) return;
   const kind = b.closest('.bak').dataset.kind, a = b.dataset.bak;
   try {
     if (a === 'save') saveBackup(kind);
+    if (a === 'share') await shareBackup(kind);
     if (a === 'load') { bakKind = kind; $('bakFile').click(); }
     if (a === 'auto') await AUTO.choose(kind);
     if (a === 'resume') await AUTO.resume(kind);
@@ -2714,10 +2783,13 @@ $('bakFile').addEventListener('change', async e => {
   const fill = (o, fs) => { const b = blankV(fs); Object.values(o || {}).forEach(r => r.v = {...b, ...r.v}); return o || {}; };
   const bm = fill(from === 'hub' ? d.hub : d.phone, F), bp = fill(d.pre, P), nm = Object.keys(bm).length, np = Object.keys(bp).length;
   const rescue = from === 'phone' && to === 'hub', newer = (mine, k, r) => !mine[k] || r.ts > mine[k].ts;
+  const bev = d.sched?.event || d.teams?.event || '', mev = to === 'hub' ? hubEventKey() : (sched.phone?.event || teamsDB.phone?.event || '');
+  const other = realEv(bev) && realEv(mev) && bev !== mev; // another event's backup: only Replace (a restore), never mixed in
   const md = document.createElement('div'); md.className = 'modal';
   md.innerHTML = `<div class="card"><h2 style="margin-top:0">${rescue ? 'Add a phone\'s backup to the hub' : 'Load backup'}</h2><p style="margin-top:0">${esc(file.name)}<br>${from === 'phone' ? `Phone of ${esc(d.scout || 'a scout')}, saved` : 'Saved'} ${esc(new Date(d.at).toLocaleString())}: ${nm} match records, ${np} pre-scouted teams${d.photos?.length ? `, ${d.photos.length} photo${d.photos.length === 1 ? '' : 's'}` : ''}.</p>
     <p class="mute">${rescue ? 'Its matches and pre-scouting are added as if scanned; where the hub already has a record, the newer one wins.' : `<b>Merge</b> adds it to what this ${to} has; where both have the same record, the newer one wins. <b>Replace</b> throws away this ${to}'s data first.`}</p>
-    <div class="row" style="justify-content:flex-end"><button data-a="n">Cancel</button>${rescue ? '' : '<button data-a="replace">Replace</button>'}<button class="go" data-a="merge">${rescue ? 'Add to hub' : 'Merge'}</button></div></div>`;
+    ${other ? `<p><span class="tag">Another event</span> This backup is from <b>${esc(bev)}</b>, but this ${to} is on <b>${esc(mev)}</b>, so it can't be ${rescue ? 'added' : 'merged'}.${rescue ? '' : ' <b>Replace</b> swaps this ' + to + '\'s data for the backup\'s whole event.'}</p>` : ''}
+    <div class="row" style="justify-content:flex-end"><button data-a="n">Cancel</button>${rescue ? '' : '<button data-a="replace">Replace</button>'}${other ? '' : `<button class="go" data-a="merge">${rescue ? 'Add to hub' : 'Merge'}</button>`}</div></div>`;
   md.addEventListener('click', ev => {
     const a = ev.target.dataset.a; if (!a && ev.target !== md) return; md.remove();
     if (a !== 'merge' && a !== 'replace') return;
@@ -3031,10 +3103,11 @@ document.addEventListener('click', async e => {
   if (id === 'clConnect') {
     let url = $('clUrl').value.trim(), pw = $('clPw').value; const vw = viewerParse(url); if (vw) url = vw.u;
     if (!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(url)) { $('clMsg').textContent = 'That doesn\'t look like an Apps Script link. It starts with https://script.google.com/ and ends in /exec.'; return; }
-    if (hasSample()) { $('clMsg').textContent = 'This hub has sample data on it. Clear it first with Start a new event (Backup card below), then connect.'; return; }
-    cloud = {...cloud, url, pw, sent:{}, lastSync:0}; $('clMsg').textContent = 'Checking…';
-    try { await cloudCall('ping'); saveCloud(); renderCloud(); cloudSync(true); }
-    catch (err) { cloud.url = ''; cloud.role = ''; $('clMsg').textContent = err.message; }
+    cloud = {...cloud, url, pw, sent:{}, lastSync:0, event:'', sheet:''}; $('clMsg').textContent = 'Checking…';
+    try { await cloudCall('ping', {event: ''}); } // no event yet, so the sheet says which event it holds instead of refusing
+    catch (err) { cloud.url = ''; cloud.role = ''; saveCloud(); $('clMsg').textContent = err.message; return; }
+    if (!(await confirmSwitch('hub', cloud.event || '', 'This sheet', {keepCloud: true, force: hasSample()}))) { cloud.url = ''; cloud.role = ''; saveCloud(); renderCloud(); toast('Not connected'); return; }
+    saveCloud(); renderCloud(); cloudSync(true);
   }
   if (id === 'clUnlock') {
     const pw = $('clPw2').value, old = cloud.pw, oldRole = cloud.role; if (!pw) return;
